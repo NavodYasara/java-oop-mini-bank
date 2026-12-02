@@ -1,0 +1,16 @@
+# Build output
+out/
+bin/
+*.class
+
+# Reference solution (not my work, kept local only)
+.solution/
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Claude Code local files
+.claude/

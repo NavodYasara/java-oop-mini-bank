@@ -1,0 +1,255 @@
+# 📓 Programming Technique Notebook
+
+Concepts worth remembering and reusing in real programs.
+Each entry: **the rule**, a tiny example, and (where it happened) **the mistake I made** so I don't repeat it.
+
+_Last updated: Stage 7, Step 2 (`throws`, try-block size)_
+
+---
+
+## 1. Designing classes
+
+### 1.1 Encapsulation: private fields, validated access
+- Make every field `private`. Outside code goes through methods that **enforce the rules**.
+- Validate in the setters, and have the constructor **call the setters**, so the rules exist once.
+```java
+public Customer(String name, ...) { setName(name); ... }
+public void setName(String name) {
+    if (name == null || name.isBlank()) throw new IllegalArgumentException("name cannot be empty");
+    this.name = name.trim();
+}
+```
+
+### 1.2 Change state through business actions, not setters
+- No `setBalance()`. The balance changes only through `deposit()` / `withdraw()`, and each one has rules.
+- **Ask:** "What real-world action changes this value?" Make *that* the method.
+
+### 1.3 `final` fields: set once, per object
+- `private final X field;` with **no value** at the declaration, then assign it in the constructor.
+- If you give it a value at the declaration, it's stuck forever for **every** object.
+- ❌ **Mistake I made (twice):** `private final double overdraftLimit = 1000;` and placeholder values in the exception class. The constructor parameter was silently ignored.
+- `static final` = one shared constant (`MINIMUM_BALANCE`). `final` without `static` = each object has its own value (`overdraftLimit`).
+
+### 1.4 Auto-generated IDs with a static counter
+```java
+private static int nextNumber = 1000;          // shared by all objects
+this.accountNumber = "ACC" + (nextNumber++);   // each object gets the next one
+```
+
+### 1.5 Getters have no side effects
+- A getter **returns** a value. It never prints or changes anything. The caller decides what to do with the value.
+- ❌ **Mistake I made:** `getBalance()` printed the balance, so every caller produced noise.
+
+### 1.6 Composition (HAS-A) vs inheritance (IS-A)
+- An Account **has a** Customer → a field (composition).
+- A SavingsAccount **is an** Account → `extends` (inheritance).
+- **Ask "is-a or has-a?" before choosing inheritance.**
+
+### 1.7 Naming
+- Getters: `getX()`. Booleans: `canX()`, `isX()`, `hasX()`, so they read like a yes/no question.
+- Constants: `UPPER_SNAKE_CASE`.
+- Class order: fields → constructors → methods → `toString()` last.
+
+---
+
+## 2. Methods
+
+### 2.1 Overloading: the simple version delegates to the detailed one
+```java
+public void deposit(double amount)              { deposit(amount, "Cash deposit"); }
+public void deposit(double amount, String note) { /* the real logic, only here */ }
+```
+- One source of truth: if the rule changes, you edit one method.
+
+### 2.2 Overloading vs overriding
+| | Overloading | Overriding |
+|---|---|---|
+| Where | same class | parent and child |
+| Signature | same name, **different** parameters | same name, **same** parameters |
+| Java decides by | the arguments you pass | the real object's type |
+| When | compile time | runtime |
+
+### 2.3 Return a condition directly
+```java
+// instead of: if (x >= y) return true; else return false;
+return getBalance() - amount >= MINIMUM_BALANCE;
+```
+
+### 2.4 Test the exact boundary
+- "Keep **at least** 500" → leaving exactly 500 must be allowed. Choosing between `>` and `>=` matters.
+- ❌ **Mistakes I made:** refusing a balance of exactly 500; charging a fee at balance 0 (`<= 0` instead of `< 0`).
+- **Habit:** whenever you write a comparison, test it with the limit value itself.
+
+### 2.5 Negative floors: store a positive limit, negate it in the rule
+```java
+private final double overdraftLimit;            // 1000 = "may owe up to 1000"
+return getBalance() - amount >= -overdraftLimit; // floor is -1000
+```
+
+---
+
+## 3. Inheritance and abstraction
+
+### 3.1 `super(...)` must be the first line of a child constructor
+- The parent part of the object is built first. Don't repeat checks the parent already does.
+- ❌ **Mistake I made:** a null check before `super(...)` gave a compile error, and the parent already checks for null anyway.
+
+### 3.2 Constructor chaining with `this(...)` for defaults
+```java
+public CurrentAccount(Customer o, double bal)   { this(o, bal, 1000); }  // default limit
+public CurrentAccount(Customer o, double bal, double limit) { ...real logic... }
+```
+
+### 3.3 Template Method pattern: fixed steps, replaceable rule
+- The parent writes the **steps** once and marks them `final`. Children only supply the **rule**.
+```java
+public final void withdraw(double amount) {         // fixed skeleton
+    if (amount <= 0) throw ...;                      // 1. validate
+    if (!canWithdraw(amount)) throw ...;             // 2. rule (child decides)
+    removeFunds(amount, "Withdrawal");               // 3. act
+}
+protected abstract boolean canWithdraw(double amount);   // the replaceable step
+```
+- To let children change behaviour, **pull the varying part out into its own method**.
+
+### 3.4 Make a method `abstract` when no sensible default exists
+- Ask: "Is there a correct answer that fits **every** child?" If not, make it abstract.
+- Abstract = the compiler **forces** every child to implement it, so you can't forget it when adding a new type.
+- Make a class abstract when it's an incomplete idea ("an Account" is always savings or current).
+- Choosing which version runs works the same for abstract and normal overridden methods. Abstract only adds the *must override* guarantee.
+
+### 3.5 Always write `@Override`
+- A typo in the name (`canwithdraw`) becomes a compile error instead of a silent new method.
+
+### 3.6 Calling `super.method()` inside an override keeps the parent's behaviour
+- Use it only when you want to *extend* the parent, not *replace* it.
+- ❌ **Mistake I made:** `return super.canWithdraw(amount);` made the "override" behave exactly like the parent.
+
+---
+
+## 4. Visibility
+
+| Use | When |
+|---|---|
+| `private` | fields and internal helpers |
+| `protected` | **internal hooks** for children (`canWithdraw`) and **power tools that skip rules** (`addFunds`, `removeFunds`) |
+| `public` | **actions that outside code triggers** (`deposit`, `processMonthEnd`, `getAccountType`) |
+
+- `protected` constructor on a base class = only children can create it.
+- Remember: a `protected` method is invisible to classes in other packages (like `Main` or `Bank`), so anything they call must be `public`.
+
+---
+
+## 5. Polymorphism
+
+### 5.1 Variable type vs object type
+| | Decided by | When |
+|---|---|---|
+| **What you're allowed to call** | the **variable** type (`Account a`) | compile time |
+| **Which version runs** | the **object** type (`new SavingsAccount`) | runtime |
+- Java starts at the real object's class and uses its version, or goes up to the parent if the child has none.
+
+### 5.2 One loop, many behaviours: no `instanceof` chains
+```java
+for (Account a : accounts) a.processMonthEnd();   // each type does its own thing
+```
+- Adding a new type doesn't change this loop. Type-specific logic lives **inside each class**.
+
+### 5.3 `equals()` and `hashCode()` always together, on the same fields
+```java
+@Override public boolean equals(Object o) {
+    if (this == o) return true;
+    if (!(o instanceof Customer other)) return false;
+    return id.equals(other.id);
+}
+@Override public int hashCode() { return id.hashCode(); }
+```
+- Hash collections check `hashCode` first, then `equals`. If they disagree, you get duplicates or failed lookups.
+
+### 5.4 Return `Optional<T>` instead of `null` for "might not exist"
+```java
+bank.findAccount("ACC9999").ifPresentOrElse(
+    a  -> System.out.println("Found: " + a),
+    () -> System.out.println("No such account"));
+```
+
+---
+
+## 6. Errors and exceptions
+
+### 6.1 Bad input → throw. Business "no" → signal it clearly
+- Bad input (negative amount, null owner) = a programming error → `IllegalArgumentException` (unchecked).
+- Business failure (not enough money) = expected → a **custom checked exception** (Stage 7), or at least a clear return value.
+
+### 6.2 `throw` is what actually throws
+- `new IllegalArgumentException("...")` alone only **creates** the object and does nothing else.
+- ❌ **Mistake I made:** I forgot `throw`, so a negative overdraft limit was silently accepted.
+- Code after a `throw` is unreachable. Don't put a `return` after it.
+
+### 6.3 Catch the specific exception, show `getMessage()`
+```java
+try { customer.setEmail(input); }
+catch (IllegalArgumentException e) { System.out.println("Error: " + e.getMessage()); }
+```
+- `catch (Exception e)` hides bugs you'd want to see. Printing `e` shows the class name; `getMessage()` shows only your text.
+
+### 6.4 Custom exception = a data carrier
+```java
+public class InsufficientFundsException extends Exception {
+    private final String accountNumber; private final double requested, available;
+    public InsufficientFundsException(String acc, double req, double avail) {
+        super(String.format("Account %s: cannot withdraw %.2f (balance %.2f)", acc, req, avail));
+        this.accountNumber = acc; this.requested = req; this.available = avail;
+    }
+    // public getters
+}
+```
+- Pass the message to `super(...)` so `getMessage()` works. Add fields plus public getters for the details.
+- **No validation inside it.** It reports a failure that was already detected.
+- ❌ **Mistake I made:** validating `requested > available` inside the exception, which is exactly the case it exists for, so it could never be created.
+
+### 6.5 Checked vs unchecked
+- `extends Exception` (checked): the compiler **forces** callers to catch or declare it. Use it for expected business failures.
+- `extends RuntimeException` (unchecked): use it for programming errors and invalid input.
+- A `throws X` in a method signature is a warning label: "calling this may fail with X."
+
+### 6.6 `throw` vs `throws`
+| Keyword | Where | Meaning |
+|---|---|---|
+| `throw` (no s) | inside the body | "throw this exception **now**" |
+| `throws` (with s) | in the method signature | "this method **might** throw this; callers must handle it" |
+```java
+public final void withdraw(double amount) throws InsufficientFundsException {
+    if (!canWithdraw(amount)) throw new InsufficientFundsException(...);
+    ...
+}
+```
+- A checked exception must be either **caught** or **declared** with `throws`, so the compiler won't let a failure be ignored (unlike `return false`).
+
+### 6.7 How big should a `try` block be?
+- When an exception is thrown, Java **jumps straight to `catch`**, and the rest of the `try` is skipped.
+- **Independent** operations → one `try/catch` each, so one failure doesn't silently skip the others.
+- **Dependent** steps (withdraw *then* deposit, in a transfer) → one `try`, so a failed first step stops the second.
+
+---
+
+## 7. General habits
+
+### 7.1 Prefer compile-time errors over runtime errors
+- `private`, `final`, `abstract`, `@Override`, checked exceptions and (later) `enum` all turn mistakes into compile errors, which are found before the program runs and are cheap to fix.
+
+### 7.2 Remove duplicated logic
+- If two methods contain the same lines, have one call the other (`deposit` → `addFunds`).
+
+### 7.3 Refactoring = change structure, keep behaviour
+- After a refactor, run the program again: the output should be the same as before.
+
+### 7.4 Test both sides of every rule
+- Prove a rule **allows** what it should **and** refuses what it should (savings refuses 2000; current allows it, allows −900, refuses −1100).
+- A test that never reaches the interesting case proves nothing. Check that your test data actually triggers it.
+
+### 7.5 Run with a clean compile when the IDE acts strangely
+- "Unresolved compilation problem" can come from a stale IDE build. Save all files, or compile from the terminal with `javac`.
+- **Debugging trick:** if the error mentions code **you never wrote** (a method signature or type that isn't in your files), the program is running a different copy of the code than the one you're editing. Search your source for it. If it isn't there, the problem is the build setup, not your code.
+- Tell the IDE exactly where your source lives (`"java.project.sourcePaths": ["src"]` in `.vscode/settings.json`). Otherwise it may also compile other folders that contain classes with the same names.
+- Keep `java.debug.settings.onBuildFailureProceed` set to `false`, so a failed build stops instead of running a broken program.
