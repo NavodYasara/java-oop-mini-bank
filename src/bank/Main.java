@@ -8,7 +8,7 @@ import bank.model.SavingsAccount;
 import bank.service.Bank;
 
 public class Main {
-    
+
     public static void main(String[] args) {
         // Create objects from the Customers
         Customer nimal = new Customer("Nimal", "nimal@sf.com", "0763542345");
@@ -56,5 +56,8 @@ public class Main {
         bank.transfer("ACC1450", "ACC1001", 500);
 
         bank.printAllAccounts();
+        bank.printInterestReport();
+
+        
     }
 }

@@ -6,6 +6,7 @@ import bank.model.Account;
 import bank.model.Customer;
 import bank.model.CurrentAccount;
 import bank.model.SavingsAccount;
+import bank.model.InterestBearing;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -82,5 +83,19 @@ public class Bank {
         System.out.println(
                 "Transfer successful: " + amount + " transferred from " + fromAccNumber + " to " + toAccNumber);
         return true;
+    }
+
+    public void printInterestReport() {
+        for (Account account : accounts) {
+            // can this account calculate interest? (i.e. is it an instance of
+            // InterestBearing)
+            if (account instanceof InterestBearing ib) {
+                // print account number and interest rate
+                System.out.println(String.format("%s earns %.1f%% per year (≈ %.2f LKR this month)",
+                        account.getAccountNumber(), // → %s
+                        ib.getAnnualInterestRate() * 100, // → %.1f%% (0.06 → 6.0)
+                        ib.calculateMonthlyInterest(account.getBalance()))); // → %.2f
+            }
+        }
     }
 }

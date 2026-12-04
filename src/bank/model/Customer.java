@@ -1,5 +1,7 @@
 package bank.model;
 
+import java.util.Optional;
+
 public class Customer {
     private final String id;
     private String name;
@@ -31,8 +33,8 @@ public class Customer {
         return email;
     }
 
-    public String getPhone() {
-        return phone;
+    public Optional<String> getPhone() {
+        return Optional.ofNullable(phone);
     }
 
     public void setName(String name) {

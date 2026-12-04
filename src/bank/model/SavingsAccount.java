@@ -1,6 +1,6 @@
 package bank.model;
 
-public class SavingsAccount extends Account {
+public class SavingsAccount extends Account implements InterestBearing {
     private static final double MINIMUM_BALANCE = 500;
     private static final double ANNUAL_INTEREST_RATE = 0.06;
 
@@ -30,8 +30,14 @@ public class SavingsAccount extends Account {
     }
 
     @Override
+    public double getAnnualInterestRate() {
+        return ANNUAL_INTEREST_RATE;
+    }
+
+    @Override
     public void processMonthEnd() {
-        addMonthlyInterest();
+        double interest = calculateMonthlyInterest(getBalance());
+        deposit(interest, "Added monthly interest");
     }
 
 }

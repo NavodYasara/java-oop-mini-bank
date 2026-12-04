@@ -2,7 +2,7 @@
 
 A small console banking system I'm building **from scratch, one OOP concept at a time**. Customers, savings and current accounts, withdrawals with business rules, month-end interest and fees, transfers, and custom exceptions, written in plain Java with no frameworks.
 
-> **Status:** 🟢 Stages 1–7 of 11 complete · 🛠️ In progress: interfaces, dependency injection, immutability
+> **Status:** 🟢 Stages 1–8 of 11 complete · 🛠️ In progress: dependency injection, immutability
 
 ---
 
@@ -47,6 +47,7 @@ A bank fits well because it is full of **rules** (minimum balances, overdraft li
 | 🏦 **Bank service** | Opens accounts, stores every type in **one list**, runs month-end for all, finds accounts, lists a customer's accounts, totals deposits |
 | 🔁 **Transfers** | Handles all three outcomes: success, account not found, insufficient funds |
 | ⚠️ **Custom exception** | `InsufficientFundsException` carries the account number, requested amount and available balance |
+| 📈 **Interest report** | Lists only accounts that *can* earn interest (`InterestBearing`), with their yearly rate and this month's interest |
 
 ---
 
@@ -63,6 +64,7 @@ I worked through a staged plan ([ASSIGNMENT.md](ASSIGNMENT.md)). Each stage intr
 | 5 | **Abstraction** | `Account` became `abstract`. `withdraw` is `final` (fixed steps) and calls the abstract `canWithdraw` (each child's rule): the **Template Method** pattern. Month-end interest and fees |
 | 6 | **Polymorphism** | `Bank` keeps a single `List<Account>`. `runMonthEnd()` is one loop with **no `if`/`instanceof`**. `equals`/`hashCode` on `Customer`, and `Optional` for lookups |
 | 7 | **Custom exceptions** | `withdraw` now **throws** a checked `InsufficientFundsException` instead of returning `false`, so the compiler won't let a caller ignore a failed withdrawal |
+| 8 | **Interfaces as capabilities** | `InterestBearing` is a **CAN-DO** contract, separate from the IS-A hierarchy. `SavingsAccount extends Account implements InterestBearing`. A `default` method keeps the interest formula in one place. The interest report uses `instanceof InterestBearing ib` to ask about a *capability*, not a concrete class |
 
 ---
 
@@ -101,11 +103,17 @@ classDiagram
         #removeFunds(double, String)
     }
 
+    class InterestBearing {
+        <<interface>>
+        +getAnnualInterestRate() double
+        +calculateMonthlyInterest(double) double
+    }
+
     class SavingsAccount {
         -MINIMUM_BALANCE = 500
         -ANNUAL_INTEREST_RATE = 0.06
         #canWithdraw(double) boolean
-        +addMonthlyInterest()
+        +getAnnualInterestRate() double
         +processMonthEnd()
     }
 
@@ -124,6 +132,7 @@ classDiagram
         +getAccountsOf(Customer) List~Account~
         +getTotalDeposits() double
         +transfer(String, String, double) boolean
+        +printInterestReport()
     }
 
     class InsufficientFundsException {
@@ -134,6 +143,7 @@ classDiagram
 
     Account <|-- SavingsAccount
     Account <|-- CurrentAccount
+    InterestBearing <|.. SavingsAccount
     Account o-- Customer : owner
     Bank o-- "*" Account : manages
     Account ..> InsufficientFundsException : throws
@@ -143,7 +153,7 @@ classDiagram
 
 | Package | Responsibility |
 |---|---|
-| `bank.model` | The domain: `Customer`, `Account` and its subclasses. Each class protects its own rules |
+| `bank.model` | The domain: `Customer`, `Account` and its subclasses, and the `InterestBearing` capability. Each class protects its own rules |
 | `bank.service` | `Bank`, which coordinates accounts (opening, month-end, transfers). It holds no account rules itself |
 | `bank.exception` | `InsufficientFundsException`, an expected business failure |
 | `bank` | `Main`, a demo that exercises everything |
@@ -167,6 +177,8 @@ For the reasoning behind each design decision, see **[docs/DESIGN.md](docs/DESIG
 | **equals / hashCode contract** | `Customer`: both based on `id` |
 | **Optional instead of null** | `Bank.findAccount()` |
 | **Checked custom exception** | [InsufficientFundsException.java](src/bank/exception/InsufficientFundsException.java) |
+| **Interface (CAN-DO) + `default` method** | [InterestBearing.java](src/bank/model/InterestBearing.java), implemented by `SavingsAccount` |
+| **`instanceof` pattern matching** | `Bank.printInterestReport()`: checks a capability, not a concrete class |
 | **`static` vs instance** | `Customer.counter` and `Account.nextNumber` (shared), `overdraftLimit` (per object) |
 
 ---
@@ -205,7 +217,6 @@ Remove Fund Note: Withdrawal
 Withdrawal Failed!: Account ACC1001: cannot withdraw 200.00 (balance -900.00)
 [ACC1000] SAVINGS Nimal balance: 20000.00
 [ACC1001] CURRENT Kasun balance: -900.00
-Monthly Interest 100.0
 Add Fund Note: Added monthly interest
 Remove Fund Note: Overdaraft fee
 [ACC1000] SAVINGS Nimal balance: 20100.00
@@ -218,12 +229,14 @@ Transfer failed: Account ACC1000: cannot withdraw 5000000.00 (balance 19600.00)
 Transfer Failed: Account not found
 [ACC1000] SAVINGS Nimal balance: 19600.00
 [ACC1001] CURRENT Kasun balance: -425.00
+ACC1000 earns 6.0% per year (≈ 98.00 LKR this month)
 ```
 
 What this demonstrates:
 - The current account goes **into overdraft** (−900), then the third withdrawal is **refused** because it would pass the −1000 limit.
 - At month end, **one loop** gives the savings account interest (+100) and charges the overdrawn current account a fee (−25). That's polymorphism.
 - All three **transfer outcomes**: success, insufficient funds, unknown account.
+- The **interest report** lists only the savings account. The current account can't earn interest, so it's skipped.
 
 ---
 
@@ -237,7 +250,8 @@ What this demonstrates:
 │   │   ├── Customer.java
 │   │   ├── Account.java                  # abstract base, Template Method
 │   │   ├── SavingsAccount.java
-│   │   └── CurrentAccount.java
+│   │   ├── CurrentAccount.java
+│   │   └── InterestBearing.java          # interface: "can earn interest"
 │   ├── service/
 │   │   └── Bank.java                     # polymorphic coordinator
 │   └── exception/
@@ -262,6 +276,8 @@ Some of the most useful lessons came from bugs I wrote myself:
 - **Getters shouldn't have side effects.** My first `getBalance()` printed to the console, so every caller produced noise.
 - **Don't validate inside an exception.** My first `InsufficientFundsException` rejected `requested > available`, which is the only case it exists to report, so it could never be created.
 - **Calling `super.method()` in an override** made my "override" behave exactly like the parent.
+- **A calculated value does nothing until you use it.** Twice I computed the monthly interest and never deposited it.
+- **Label values honestly.** My first interest report printed a monthly *amount* (98.00 LKR) under the heading "Interest Rate".
 
 The full log, including the stage-by-stage reasoning, is in **[docs/LEARNING_JOURNEY.md](docs/LEARNING_JOURNEY.md)**. The rules I'll reuse in future projects are in **[PROGRAMMING_NOTEBOOK.md](PROGRAMMING_NOTEBOOK.md)**.
 
@@ -276,7 +292,7 @@ The full log, including the stage-by-stage reasoning, is in **[docs/LEARNING_JOU
 - [x] Stage 5: Abstraction
 - [x] Stage 6: Polymorphism
 - [x] Stage 7: Custom exceptions
-- [ ] Stage 8: Interfaces as capabilities (`InterestBearing`, default methods)
+- [x] Stage 8: Interfaces as capabilities (`InterestBearing`, default methods)
 - [ ] Stage 9: Interfaces and dependency injection (`Notifier` → email / SMS)
 - [ ] Stage 10: Immutability (`enum`, `record`, read-only transaction history)
 - [ ] Stage 11: Final challenges

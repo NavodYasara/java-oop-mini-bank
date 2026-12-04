@@ -48,7 +48,7 @@ javac -d out $(find src -name "*.java") && java -cp out bank.Main
 - [✅] Stage 5: Abstraction (abstract class)
 - [✅] Stage 6: Polymorphism (`Bank` service)
 - [✅] Stage 7: Custom exceptions
-- [ ] Stage 8: Interfaces as capabilities (`InterestBearing`)
+- [✅] Stage 8: Interfaces as capabilities (`InterestBearing`)
 - [ ] Stage 9: Interfaces and dependency injection (`Notifier`)
 - [ ] Stage 10: Immutability (`enum`, `record`, transaction history)
 - [ ] Stage 11: Final challenges (prove you've mastered it)
@@ -591,9 +591,9 @@ ACC1000 earns 6.0% per year
 </details>
 
 ### ✅ Done when
-- [ ] `SavingsAccount` both `extends` and `implements`
-- [ ] The default method is used
-- [ ] The report lists only interest-bearing accounts
+- [✅] `SavingsAccount` both `extends` and `implements`
+- [✅] The default method is used
+- [✅] The report lists only interest-bearing accounts
 
 ---
 

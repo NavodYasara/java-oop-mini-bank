@@ -111,11 +111,28 @@ A stage-by-stage log of how this project grew: what I built, what went wrong, an
 
 ---
 
+## Stage 8: Interfaces as capabilities ✅
+
+**Built:** an `InterestBearing` interface (`getAnnualInterestRate()` plus a `default` method `calculateMonthlyInterest(balance)`). `SavingsAccount` now `extends Account implements InterestBearing` and uses the default method at month end. `Bank.printInterestReport()` lists only accounts that can earn interest.
+
+**Key idea:** an abstract class says what something **is** (IS-A). An interface says what it **can do** (CAN-DO). Current accounts don't earn interest, so putting the rate in `Account` would force them to fake it with `return 0;`.
+
+**Things that confused me, and how I sorted them out:**
+- *"To get the rate, I have to reach `SavingsAccount`."* No. In `if (account instanceof InterestBearing ib)`, `ib` is **the same object** as `account`, viewed through a different type. `ib.getAnnualInterestRate()` runs the savings account's version (polymorphism again).
+- *"Only savings accounts use it, so check for `SavingsAccount`."* Check the **capability**, not the class. A future `FixedDepositAccount implements InterestBearing` then shows up in the report with no change to `Bank`.
+
+**Mistakes I made:**
+- `calculateMonthlyInterest(getBalance());` on its own line. The result was thrown away and nothing was deposited (the same bug I had in Stage 5).
+- My first report printed the monthly interest *amount* (98.00 LKR) labelled "Interest Rate". A rate is 6% per year. An amount is LKR per month.
+
+**Takeaway:** `instanceof` is fine when it asks "does this object have this capability?" It's a problem when it's a chain of concrete class checks that picks different logic.
+
+---
+
 ## What's next
 
 | Stage | Concept | Plan |
 |---|---|---|
-| 8 | Interfaces as capabilities | `InterestBearing` interface with a default method. `SavingsAccount` both `extends` and `implements`. A report listing only interest-bearing accounts |
 | 9 | Dependency injection | `Notifier` interface with `EmailNotifier` and `SmsNotifier`. `Bank` receives notifiers instead of creating them, so changing channels only touches `Main` |
 | 10 | Immutability | `TransactionType` enum, `Transaction` record, a read-only transaction history, and a monthly savings withdrawal limit |
 | 11 | Final challenges | Extend the system without breaking the existing design |

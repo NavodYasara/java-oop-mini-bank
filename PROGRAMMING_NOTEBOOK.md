@@ -3,7 +3,7 @@
 Concepts worth remembering and reusing in real programs.
 Each entry: **the rule**, a tiny example, and (where it happened) **the mistake I made** so I don't repeat it.
 
-_Last updated: Stage 7, Step 2 (`throws`, try-block size)_
+_Last updated: Stage 9, Step 2 (`Optional` as a return type, lambdas)_
 
 ---
 
@@ -80,7 +80,16 @@ return getBalance() - amount >= MINIMUM_BALANCE;
 - ❌ **Mistakes I made:** refusing a balance of exactly 500; charging a fee at balance 0 (`<= 0` instead of `< 0`).
 - **Habit:** whenever you write a comparison, test it with the limit value itself.
 
-### 2.5 Negative floors: store a positive limit, negate it in the rule
+### 2.5 A method that *returns* a value changes nothing until you use the result
+```java
+calculateMonthlyInterest(getBalance());                     // ❌ result thrown away
+double interest = calculateMonthlyInterest(getBalance());   // ✅ keep it...
+deposit(interest, "Interest");                              // ...and act on it
+```
+- "Calculate" methods only **answer a question**. A separate "action" method changes the state.
+- ❌ **Mistake I made (twice):** I calculated the interest but never deposited it (Stage 5 and again in Stage 8).
+
+### 2.6 Negative floors: store a positive limit, negate it in the rule
 ```java
 private final double overdraftLimit;            // 1000 = "may owe up to 1000"
 return getBalance() - amount >= -overdraftLimit; // floor is -1000
@@ -117,6 +126,24 @@ protected abstract boolean canWithdraw(double amount);   // the replaceable step
 - Abstract = the compiler **forces** every child to implement it, so you can't forget it when adding a new type.
 - Make a class abstract when it's an incomplete idea ("an Account" is always savings or current).
 - Choosing which version runs works the same for abstract and normal overridden methods. Abstract only adds the *must override* guarantee.
+
+### 3.4b Interface = CAN-DO capability (vs abstract class = IS-A)
+| abstract class | interface |
+|---|---|
+| IS-A (Savings *is an* Account) | CAN-DO (Savings *can earn* interest) |
+| can hold fields (state) | no instance fields |
+| extend only **one** | implement **many** |
+```java
+public interface InterestBearing {
+    double getAnnualInterestRate();                       // implicitly public abstract
+    default double calculateMonthlyInterest(double bal) { // shared body, free for implementers
+        return bal * getAnnualInterestRate() / 12;
+    }
+}
+public class SavingsAccount extends Account implements InterestBearing { ... }
+```
+- Put a capability in an interface when only **some** classes have it. Don't force every class to fake it (`return 0;`).
+- A `default` method keeps a formula in **one place**. Implementers don't re-write it.
 
 ### 3.5 Always write `@Override`
 - A typo in the name (`canwithdraw`) becomes a compile error instead of a silent new method.
@@ -155,6 +182,16 @@ for (Account a : accounts) a.processMonthEnd();   // each type does its own thin
 ```
 - Adding a new type doesn't change this loop. Type-specific logic lives **inside each class**.
 
+### 5.2b `instanceof` for a *capability* is fine
+```java
+if (account instanceof InterestBearing ib) {   // test + typed view in one step
+    ib.getAnnualInterestRate();                // same object, interface "name tag"
+}
+```
+- ✅ Ask "**can** this object do X?" (an interface). New types that implement it are included automatically.
+- ❌ Avoid `if (a instanceof SavingsAccount) … else if (a instanceof CurrentAccount) …` chains that pick logic by concrete class. Move that logic into the classes instead.
+- ❌ **Mistake I almost made:** thinking I had to "reach `SavingsAccount`" to get the rate. `ib` *is* that object. The variable type only decides which methods I can call.
+
 ### 5.3 `equals()` and `hashCode()` always together, on the same fields
 ```java
 @Override public boolean equals(Object o) {
@@ -172,6 +209,25 @@ bank.findAccount("ACC9999").ifPresentOrElse(
     a  -> System.out.println("Found: " + a),
     () -> System.out.println("No such account"));
 ```
+- **Where `Optional` belongs:** a **getter's return type** ✅. Not fields, not parameters ❌. Store a plain `null` inside the class and wrap it on the way out:
+```java
+private String phone;                                   // null = no phone
+public Optional<String> getPhone() { return Optional.ofNullable(phone); }
+```
+- `Optional.of(x)` **crashes** on null. `Optional.ofNullable(x)` gives `empty()`.
+- Act only if present, otherwise do nothing: `customer.getPhone().ifPresent(p -> send(p));`
+
+### 5.5 Lambdas: a small piece of code handed to a method
+```java
+phone -> System.out.println(phone)   // given phone, print it
+()    -> System.out.println("none")  // no input
+```
+| Part | Meaning |
+|---|---|
+| left of `->` | the input(s); `()` means none |
+| `->` | "do this with it" |
+| right of `->` | the code to run |
+- `opt.ifPresentOrElse(a, b)` is the same as `if (opt.isPresent()) {a} else {b}`, but `Optional` decides which branch runs.
 
 ---
 
@@ -247,6 +303,17 @@ public final void withdraw(double amount) throws InsufficientFundsException {
 ### 7.4 Test both sides of every rule
 - Prove a rule **allows** what it should **and** refuses what it should (savings refuses 2000; current allows it, allows −900, refuses −1100).
 - A test that never reaches the interesting case proves nothing. Check that your test data actually triggers it.
+
+### 7.6 `String.format`: a template plus values, in order
+```java
+String.format("%s earns %.1f%% per year (≈ %.2f LKR)", accNo, rate * 100, amount);
+// ACC1000 earns 6.0% per year (≈ 98.00 LKR)
+```
+| `%s` text | `%d` int | `%.2f` 2 decimals | `%%` a literal `%` |
+|---|---|---|---|
+- It **returns** a String and prints nothing. Wrap it in `println(...)`.
+- Store fractions (`0.06`) for the maths, and multiply by 100 only for **display**.
+- ❌ **Mistake I made:** I printed a monthly *amount* under the label "Interest Rate". Make sure the label matches the value and its unit.
 
 ### 7.5 Run with a clean compile when the IDE acts strangely
 - "Unresolved compilation problem" can come from a stale IDE build. Save all files, or compile from the terminal with `javac`.
