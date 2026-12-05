@@ -129,11 +129,25 @@ A stage-by-stage log of how this project grew: what I built, what went wrong, an
 
 ---
 
+## Stage 9: Dependency injection ✅
+
+**Built:** a `Notifier` interface with `EmailNotifier` and `SmsNotifier`. `Bank(List<Notifier>)` stores `List.copyOf(...)`, and a private `notify()` sends through every channel when an account opens and when a transfer is sent, received or declined.
+
+**Key idea:** `Bank` doesn't create its collaborators. It **receives** them. I ran the same code with email + SMS, email only, and no notifiers, and `Bank.java` didn't change once. Adding WhatsApp later means a new class plus one line in `Main` (Open/Closed Principle).
+
+**New tools:** `Optional<String> getPhone()` with `Optional.ofNullable`, and **lambdas** (`phone -> ...`) with `ifPresent`, so "no phone → skip silently" needs no `if`.
+
+**Mistakes I made:**
+- I passed `""` for "no phone", and it crashed the 10-digit check. `""` isn't `null`, so blank input now means "no phone" too.
+- I made `setPhone` return `Optional`. Setters return `void`. `Optional` belongs on the getter.
+- I learned to read a stack trace from the bottom up, to find *my* line that triggered the error.
+
+---
+
 ## What's next
 
 | Stage | Concept | Plan |
 |---|---|---|
-| 9 | Dependency injection | `Notifier` interface with `EmailNotifier` and `SmsNotifier`. `Bank` receives notifiers instead of creating them, so changing channels only touches `Main` |
 | 10 | Immutability | `TransactionType` enum, `Transaction` record, a read-only transaction history, and a monthly savings withdrawal limit |
 | 11 | Final challenges | Extend the system without breaking the existing design |
 

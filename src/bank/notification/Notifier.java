@@ -5,3 +5,4 @@ public interface Notifier {
     void send(Customer customer, String message);
     String channelName();
 }
+

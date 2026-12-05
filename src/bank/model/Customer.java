@@ -52,7 +52,7 @@ public class Customer {
     }
 
     public void setPhone(String phone) {
-        if (phone == null) {
+        if (phone == null || phone.isBlank()) {
             this.phone = null;
             return;
         }

@@ -2,7 +2,7 @@
 
 A small console banking system I'm building **from scratch, one OOP concept at a time**. Customers, savings and current accounts, withdrawals with business rules, month-end interest and fees, transfers, and custom exceptions, written in plain Java with no frameworks.
 
-> **Status:** 🟢 Stages 1–8 of 11 complete · 🛠️ In progress: dependency injection, immutability
+> **Status:** 🟢 Stages 1–9 of 11 complete · 🛠️ In progress: immutability
 
 ---
 
@@ -47,6 +47,7 @@ A bank fits well because it is full of **rules** (minimum balances, overdraft li
 | 🏦 **Bank service** | Opens accounts, stores every type in **one list**, runs month-end for all, finds accounts, lists a customer's accounts, totals deposits |
 | 🔁 **Transfers** | Handles all three outcomes: success, account not found, insufficient funds |
 | ⚠️ **Custom exception** | `InsufficientFundsException` carries the account number, requested amount and available balance |
+| 🔔 **Notifications** | Email and SMS on account opening and on transfers sent, received or declined. Customers without a phone get no SMS. Channels are chosen in `Main` and injected into `Bank` |
 | 📈 **Interest report** | Lists only accounts that *can* earn interest (`InterestBearing`), with their yearly rate and this month's interest |
 
 ---
@@ -65,6 +66,7 @@ I worked through a staged plan ([ASSIGNMENT.md](ASSIGNMENT.md)). Each stage intr
 | 6 | **Polymorphism** | `Bank` keeps a single `List<Account>`. `runMonthEnd()` is one loop with **no `if`/`instanceof`**. `equals`/`hashCode` on `Customer`, and `Optional` for lookups |
 | 7 | **Custom exceptions** | `withdraw` now **throws** a checked `InsufficientFundsException` instead of returning `false`, so the compiler won't let a caller ignore a failed withdrawal |
 | 8 | **Interfaces as capabilities** | `InterestBearing` is a **CAN-DO** contract, separate from the IS-A hierarchy. `SavingsAccount extends Account implements InterestBearing`. A `default` method keeps the interest formula in one place. The interest report uses `instanceof InterestBearing ib` to ask about a *capability*, not a concrete class |
+| 9 | **Dependency injection** | `Bank` receives a `List<Notifier>` through its constructor and never creates `EmailNotifier`/`SmsNotifier` itself. Switching channels (both, email only, none) changes only `Main`: the **Open/Closed Principle**. `Customer.getPhone()` returns `Optional<String>` |
 
 ---
 
@@ -252,6 +254,10 @@ What this demonstrates:
 │   │   ├── SavingsAccount.java
 │   │   ├── CurrentAccount.java
 │   │   └── InterestBearing.java          # interface: "can earn interest"
+│   ├── notification/
+│   │   ├── Notifier.java                 # interface: "can send a message"
+│   │   ├── EmailNotifier.java
+│   │   └── SmsNotifier.java              # skips customers with no phone
 │   ├── service/
 │   │   └── Bank.java                     # polymorphic coordinator
 │   └── exception/
@@ -293,7 +299,7 @@ The full log, including the stage-by-stage reasoning, is in **[docs/LEARNING_JOU
 - [x] Stage 6: Polymorphism
 - [x] Stage 7: Custom exceptions
 - [x] Stage 8: Interfaces as capabilities (`InterestBearing`, default methods)
-- [ ] Stage 9: Interfaces and dependency injection (`Notifier` → email / SMS)
+- [x] Stage 9: Interfaces and dependency injection (`Notifier` → email / SMS)
 - [ ] Stage 10: Immutability (`enum`, `record`, read-only transaction history)
 - [ ] Stage 11: Final challenges
 

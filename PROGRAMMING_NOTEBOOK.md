@@ -3,7 +3,7 @@
 Concepts worth remembering and reusing in real programs.
 Each entry: **the rule**, a tiny example, and (where it happened) **the mistake I made** so I don't repeat it.
 
-_Last updated: Stage 9, Step 2 (`Optional` as a return type, lambdas)_
+_Last updated: Stage 9 complete (dependency injection)_
 
 ---
 
@@ -145,6 +145,17 @@ public class SavingsAccount extends Account implements InterestBearing { ... }
 - Put a capability in an interface when only **some** classes have it. Don't force every class to fake it (`return 0;`).
 - A `default` method keeps a formula in **one place**. Implementers don't re-write it.
 
+### 3.4c Dependency injection: receive collaborators, don't create them
+```java
+public Bank(List<Notifier> notifiers) { this.notifiers = List.copyOf(notifiers); }  // Bank
+Bank bank = new Bank(List.of(new EmailNotifier(), new SmsNotifier()));            // Main decides
+```
+- The class depends on the **interface** only. It never says `new EmailNotifier()` and never imports it.
+- Changing, adding or removing channels touches **only the caller** (`Main`). This is the Open/Closed Principle.
+- `List.copyOf(...)` takes a private, unmodifiable copy, so the caller can't change the list afterwards.
+- Testing becomes easy: pass a fake notifier that just records messages.
+- This is exactly what Spring does with constructor injection.
+
 ### 3.5 Always write `@Override`
 - A typo in the name (`canwithdraw`) becomes a compile error instead of a silent new method.
 
@@ -281,6 +292,23 @@ public final void withdraw(double amount) throws InsufficientFundsException {
 }
 ```
 - A checked exception must be either **caught** or **declared** with `throws`, so the compiler won't let a failure be ignored (unlike `return false`).
+
+### 6.6b Read a stack trace bottom-up
+```
+IllegalArgumentException: Phone must be exactly 10 digits
+    at bank.model.Customer.setPhone(Customer.java:59)   ← where it was thrown
+    at bank.model.Customer.<init>(Customer.java:15)     ← constructor (<init>)
+    at bank.Main.main(Main.java:19)                     ← MY call that started it
+```
+- The **top** line is where it broke. The **bottom** lines of your own code show *what you did* to cause it. Usually you fix the call, or the rule it hit.
+
+### 6.6c Optional input: treat blank like null
+```java
+if (phone == null || phone.isBlank()) { this.phone = null; return; }   // "no phone"
+if (!phone.matches("\\d{10}")) throw new IllegalArgumentException(...); // real but wrong
+```
+- `""` is **not** `null`. Empty form fields usually arrive as `""`.
+- ❌ **Mistake I made:** I passed `""` for "no phone", and it crashed on the 10-digit check. I also made the setter return `Optional`. Setters return `void`, and `Optional` goes on the getter.
 
 ### 6.7 How big should a `try` block be?
 - When an exception is thrown, Java **jumps straight to `catch`**, and the rest of the `try` is skipped.

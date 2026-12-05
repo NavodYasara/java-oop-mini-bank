@@ -7,21 +7,36 @@ import bank.model.Customer;
 import bank.model.CurrentAccount;
 import bank.model.SavingsAccount;
 import bank.model.InterestBearing;
+import bank.notification.Notifier;
 import java.util.ArrayList;
 import java.util.List;
 
 public class Bank {
+    private final List<Notifier> notifiers;
     private final List<Account> accounts = new ArrayList<>();
+
+    public Bank(List<Notifier> notifiers) {
+        this.notifiers = List.copyOf(notifiers);
+    }
+
+    private void notify(Customer customer, String message) {
+        for (Notifier notifier : notifiers) {
+            notifier.send(customer, message);
+        }
+    }
 
     public SavingsAccount openSavingsAccount(Customer c, double initialDeposit) {
         SavingsAccount account = new SavingsAccount(c, initialDeposit);
         accounts.add(account);
+        notify(c, "Your savings account has been opened with initial deposit of " + initialDeposit);
         return account;
     }
 
     public CurrentAccount openCurrentAccount(Customer c, double initialDeposit, double overdraft) {
         CurrentAccount account = new CurrentAccount(c, initialDeposit, overdraft);
         accounts.add(account);
+        notify(c, "Your current account has been opened with initial deposit of " + initialDeposit
+                + " and overdraft limit of " + overdraft);
         return account;
     }
 
@@ -75,14 +90,20 @@ public class Bank {
 
         try {
             fromAcc.get().withdraw(amount);
+            notify(fromAcc.get().getOwner(), "Transfer of " + amount + " to account " + toAccNumber + " successful.");
+
             toAcc.get().deposit(amount, "Transfer from " + fromAccNumber);
+            notify(toAcc.get().getOwner(), "Transfer of " + amount + " from account " + fromAccNumber + " successful.");
         } catch (InsufficientFundsException e) {
             System.out.println("Transfer failed: " + e.getMessage());
+            notify(fromAcc.get().getOwner(),
+                    "Transfer of " + amount + " to account " + toAccNumber + " failed: " + e.getMessage());
             return false;
         }
         System.out.println(
                 "Transfer successful: " + amount + " transferred from " + fromAccNumber + " to " + toAccNumber);
         return true;
+
     }
 
     public void printInterestReport() {
@@ -98,4 +119,5 @@ public class Bank {
             }
         }
     }
+
 }

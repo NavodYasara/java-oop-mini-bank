@@ -49,7 +49,7 @@ javac -d out $(find src -name "*.java") && java -cp out bank.Main
 - [✅] Stage 6: Polymorphism (`Bank` service)
 - [✅] Stage 7: Custom exceptions
 - [✅] Stage 8: Interfaces as capabilities (`InterestBearing`)
-- [ ] Stage 9: Interfaces and dependency injection (`Notifier`)
+- [✅] Stage 9: Interfaces and dependency injection (`Notifier`)
 - [ ] Stage 10: Immutability (`enum`, `record`, transaction history)
 - [ ] Stage 11: Final challenges (prove you've mastered it)
 
@@ -642,9 +642,9 @@ The bank should notify customers (account opened, money sent or received). The c
 </details>
 
 ### ✅ Done when
-- [ ] `Bank` never says `new EmailNotifier()` or `new SmsNotifier()`
-- [ ] Notifications are sent through the interface type only
-- [ ] Changing which channels are used only requires editing `Main`
+- [✅] `Bank` never says `new EmailNotifier()` or `new SmsNotifier()`
+- [✅] Notifications are sent through the interface type only
+- [✅] Changing which channels are used only requires editing `Main`
 
 ---
 

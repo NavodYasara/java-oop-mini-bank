@@ -23,12 +23,6 @@ public class SavingsAccount extends Account implements InterestBearing {
         return "SAVINGS";
     }
 
-    public void addMonthlyInterest() {
-        double interest = getBalance() * ANNUAL_INTEREST_RATE / 12;
-        System.out.println("Monthly Interest " + interest);
-        deposit(interest, "Added monthly interest");
-    }
-
     @Override
     public double getAnnualInterestRate() {
         return ANNUAL_INTEREST_RATE;
