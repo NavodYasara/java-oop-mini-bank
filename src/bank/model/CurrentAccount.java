@@ -30,7 +30,7 @@ public class CurrentAccount extends Account {
         double balance = getBalance();
         if (balance < 0) {
             // todo: charge Rs.25 if balance<0
-            removeFunds(25, "Overdaraft fee");
+            removeFunds(25, TransactionType.FEE, "Overdraft fee");
         }
     }
 }

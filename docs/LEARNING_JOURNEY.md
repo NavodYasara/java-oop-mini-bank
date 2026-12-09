@@ -91,7 +91,7 @@ A stage-by-stage log of how this project grew: what I built, what went wrong, an
 | What I'm *allowed* to call | the **variable** type (`Account a`) | compile time |
 | *Which version* runs | the **object** type (`new SavingsAccount`) | runtime |
 
-**Things I looked up along the way** (in [PROGRAMMING_TECHNIQUE_NOTEBOOK.md](../PROGRAMMING_TECHNIQUE_NOTEBOOK.md)): `Optional`, generics, the enhanced `for` loop, local variables vs fields, casting after `instanceof`, `List` vs arrays.
+**Things I looked up along the way** (in [PROGRAMMING_NOTEBOOK.md](../PROGRAMMING_NOTEBOOK.md)): `Optional`, generics, the enhanced `for` loop, local variables vs fields, casting after `instanceof`, `List` vs arrays.
 
 **A debugging lesson:** I hit an "unresolved compilation problem" mentioning code I had never written. The IDE was compiling a *different* folder that had classes with the same names. Fix: tell VS Code exactly where the source lives (`"java.project.sourcePaths": ["src"]`), and stop the run when the build fails. **If an error mentions code that isn't in your files, the problem is the build setup, not your code.**
 
@@ -144,12 +144,29 @@ A stage-by-stage log of how this project grew: what I built, what went wrong, an
 
 ---
 
+## Stage 10: Immutability ✅
+
+**Built:** a `TransactionType` enum (`DEPOSIT`, `WITHDRAWAL`, `INTEREST`, `FEE`) and an immutable `Transaction` record that rejects negative amounts in its compact constructor and overrides `toString()` to print one aligned line. Every balance change in `Account` goes through `addFunds`/`removeFunds`, which record a transaction via a private helper. `getTransactions()` returns `Collections.unmodifiableList(...)`, so outside code can read the history but `.clear()` throws. Savings accounts now allow at most 3 withdrawals a month, and the counter resets at month end.
+
+**Key ideas:**
+- An `enum` turns "any string" into "one of these four values", so the compiler catches a typo like `DEPOSTI`.
+- A `record` is a data class that can't change after it's created. Java writes the constructor, getters, `equals`, `hashCode` and `toString` for me.
+- Never hand out your internal list. A read-only view lets callers look but not touch.
+- A **hook** method (`afterWithdraw()`, empty in `Account`) lets a child add a step to the `final` `withdraw()` without breaking the Template Method.
+
+**Mistakes I made:**
+- `addFunds`/`removeFunds` hard-coded `DEPOSIT`/`WITHDRAWAL`, so interest and fees were recorded with the wrong type. The fix was to let the **caller** pass the type and the note, because the caller knows *why* the money moved.
+- While refactoring, I accidentally charged the overdraft *limit* (1000) as the fee instead of 25.
+- A stray field and a half-renamed getter (`getTransaction` vs `getTransactions`) broke the build. Methods that return a list get plural names.
+- My first `toString()` printed the raw timestamp instead of the note. The note is what explains the row.
+
+---
+
 ## What's next
 
 | Stage | Concept | Plan |
 |---|---|---|
-| 10 | Immutability | `TransactionType` enum, `Transaction` record, a read-only transaction history, and a monthly savings withdrawal limit |
-| 11 | Final challenges | Extend the system without breaking the existing design |
+| 11 | Final challenges | Extend the system without breaking the existing design, without hints |
 
 ---
 

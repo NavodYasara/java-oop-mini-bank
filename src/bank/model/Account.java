@@ -1,5 +1,9 @@
 package bank.model;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.time.LocalDateTime;
+import java.util.Collections;
 import bank.exception.InsufficientFundsException;
 
 abstract public class Account {
@@ -7,6 +11,21 @@ abstract public class Account {
     private final Customer owner;
     private double balance;
     private static int nextNumber = 1000;
+    private final List<Transaction> transactions = new ArrayList<>();
+
+    /* TRANSACTION ############################################# */
+
+    public List<Transaction> getTransactions() {
+        return Collections.unmodifiableList(transactions);
+    }
+
+    private void recordTransaction(TransactionType type, double amount, String note) {
+        LocalDateTime time = LocalDateTime.now();
+        Transaction tx = new Transaction(type, amount, balance, note, time);
+        transactions.add(tx);
+    }
+
+    /* ACCOUNT DETAILS ############################################# */
 
     protected Account(Customer owner, double openingBalance) {
         if (owner == null) {
@@ -18,26 +37,6 @@ abstract public class Account {
             deposit(openingBalance, "Opening balance");
         }
     }
-
-    public final void deposit(double amount) {
-        deposit(amount, "Cash deposit");
-    }
-
-    public final void deposit(double amount, String note) {
-        addFunds(amount, note);
-    }
-
-    public final void withdraw(double amount) throws InsufficientFundsException {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("mininum amount is 1 LKR");
-        } else if (!canWithdraw(amount)) {
-            throw new InsufficientFundsException(accountNumber, amount, balance);
-        } else {
-            removeFunds(amount, "Withdrawal");
-        }
-    }
-
-    protected abstract boolean canWithdraw(double amount); /* abstract method */
 
     public double getBalance() {
         return balance;
@@ -55,21 +54,46 @@ abstract public class Account {
 
     public abstract void processMonthEnd(); /* abstract method */
 
-    protected void addFunds(double amount, String note) {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Amount must be positive");
-        }
-        balance = balance + amount;
-        System.out.println("Add Fund Note: " + note);
+    /* ACTIONS (TRANSACTION) ############################################# */
+
+    public final void deposit(double amount) {
+        deposit(amount, "Cash deposit");
     }
 
-    protected void removeFunds(double amount, String note) {
+    public final void deposit(double amount, String note) {
+        addFunds(amount, TransactionType.DEPOSIT, note);
+    }
+
+    public final void withdraw(double amount) throws InsufficientFundsException {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("mininum amount is 1 LKR");
+        } else if (!canWithdraw(amount)) {
+            throw new InsufficientFundsException(accountNumber, amount, balance);
+        } else {
+            removeFunds(amount, TransactionType.WITHDRAWAL, "Withdrawal");
+            afterWithdraw();
+        }
+    }
+
+    protected abstract boolean canWithdraw(double amount); /* abstract method */
+
+    protected void addFunds(double amount, TransactionType type, String note) {
         if (amount <= 0) {
             throw new IllegalArgumentException("Amount must be positive");
         }
-        balance = balance - amount;
-        System.out.println("Remove Fund Note: " + note);
+        balance += amount;
+        recordTransaction(type, amount, note);
     }
+
+    protected void removeFunds(double amount, TransactionType type, String note) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Amount must be positive");
+        }
+        balance -= amount;
+        recordTransaction(type, amount, note);
+    }
+
+    protected void afterWithdraw() {};
 
     @Override
     public String toString() {

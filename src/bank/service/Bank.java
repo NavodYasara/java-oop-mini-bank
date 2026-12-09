@@ -8,6 +8,7 @@ import bank.model.CurrentAccount;
 import bank.model.SavingsAccount;
 import bank.model.InterestBearing;
 import bank.notification.Notifier;
+
 import java.util.ArrayList;
 import java.util.List;
 

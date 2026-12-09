@@ -50,7 +50,7 @@ javac -d out $(find src -name "*.java") && java -cp out bank.Main
 - [✅] Stage 7: Custom exceptions
 - [✅] Stage 8: Interfaces as capabilities (`InterestBearing`)
 - [✅] Stage 9: Interfaces and dependency injection (`Notifier`)
-- [ ] Stage 10: Immutability (`enum`, `record`, transaction history)
+- [✅] Stage 10: Immutability (`enum`, `record`, transaction history)
 - [ ] Stage 11: Final challenges (prove you've mastered it)
 
 ### 📂 The structure you'll have at the end
@@ -695,9 +695,9 @@ And a 4th savings withdrawal in the same month is refused.
 </details>
 
 ### ✅ Done when
-- [ ] Every balance change creates a `Transaction`
-- [ ] The history can't be modified from outside
-- [ ] The savings withdrawal limit works and resets at month end
+- [✅] Every balance change creates a `Transaction`
+- [✅] The history can't be modified from outside
+- [✅] The savings withdrawal limit works and resets at month end
 
 ---
 

@@ -3,7 +3,7 @@
 Concepts worth remembering and reusing in real programs.
 Each entry: **the rule**, a tiny example, and (where it happened) **the mistake I made** so I don't repeat it.
 
-_Last updated: Stage 9 complete (dependency injection)_
+_Last updated: Stage 10 complete (records, hooks, read-only views, `Collections`, aligned `String.format` columns). Merged in the old technique notebook (`Optional`, generics, loops, scope, casting)._
 
 ---
 
@@ -44,8 +44,60 @@ this.accountNumber = "ACC" + (nextNumber++);   // each object gets the next one
 - An Account **has a** Customer → a field (composition).
 - A SavingsAccount **is an** Account → `extends` (inheritance).
 - **Ask "is-a or has-a?" before choosing inheritance.**
+- **Follow the reference** instead of copying data. The account doesn't store the owner's ID; it asks its owner:
+```java
+Customer owner = account.getOwner();
+String ownerId = owner.getId();
+// or chained: account.getOwner().getId()
+```
+
+### 1.6b `enum` instead of String constants
+```java
+public enum TransactionType { DEPOSIT, WITHDRAWAL, INTEREST, FEE }
+TransactionType t = TransactionType.DEPOSIT;
+t == TransactionType.DEPOSIT;     // compare enums with ==
+```
+- A typo is a **compile error**: `TransactionType.DEPOSITT` → *cannot find symbol*. `"DEPOSITT"` as a String compiles silently.
+- Each value should answer **one question** ("why did the balance change?") with **no overlap and nothing missing**.
+- ❌ **Mistake I made:** I first chose `TRANSFER` and `DEBIT`. A transfer is already a withdrawal plus a deposit, and "debit" overlapped with withdrawal. Interest and fees had no type at all.
+
+### 1.6c Never hand out your internal list
+- `private` protects the **variable**, not the **object** you return. If a getter returns the real list, anyone can wipe it:
+```java
+account.getTransactions().clear();   // 💥 history erased, even though the field is private
+```
+- Return a **read-only view** instead:
+```java
+public List<Transaction> getTransactions() {
+    return Collections.unmodifiableList(transactions);   // add/remove/clear → UnsupportedOperationException
+}
+```
+| Tool | What you get | Use when |
+|---|---|---|
+| `Collections.unmodifiableList(list)` | a **live** read-only *window* onto the same list (new items show up) | a getter exposing an internal list |
+| `List.copyOf(list)` | an independent, unmodifiable **copy** | storing a list someone *gave* you (Stage 9: `Bank(List<Notifier>)`) |
+- Inside the class, keep using the real list, so `recordTransaction` can still add to it.
+- **`Collection` vs `Collections`:** `Collection` (no s) is the *interface* for a group of things (`List`, `Set`…). `Collections` (with s) is a *toolbox class* of `static` helpers, like `Math`, so you never write `new Collections()`.
+
+### 1.6d `record`: an immutable data class in one line
+```java
+public record Transaction(TransactionType type, double amount, double balanceAfter,
+                          String note, LocalDateTime time) {
+    public Transaction {                                   // compact constructor: no parameter list
+        if (amount < 0) throw new IllegalArgumentException("Amount cannot be negative");
+    }                                                      // Java assigns the fields after it runs
+}
+```
+- Java generates `private final` fields, the constructor, getters, `equals`, `hashCode` and `toString`.
+- Getters are `amount()`, **not** `getAmount()`. **No setters**, so it can't change after creation.
+- Use it for facts that already happened (a transaction, a receipt) or plain values.
+
+### 1.6e Let the caller say *why*: don't hard-code what a method can't know
+- ❌ **Mistake I made:** `addFunds` always recorded `DEPOSIT`, so interest showed up as a deposit and `INTEREST`/`FEE` never appeared. Only the **caller** knows why money moved, so it's a parameter: `addFunds(amount, TransactionType.INTEREST, note)`.
+- ❌ **Mistake I made:** while adding that parameter, I typed `removeFunds(overdraftLimit, …)` and charged a 1000 fee instead of 25. Rerunning and comparing balances (−425 → −1400) caught it. Named constants (`OVERDRAFT_FEE`) prevent this kind of mix-up.
 
 ### 1.7 Naming
+- Plural for collections: `getTransactions()`, `getAccountsOf()`. A method returning a list shouldn't sound like it returns one item.
 - Getters: `getX()`. Booleans: `canX()`, `isX()`, `hasX()`, so they read like a yes/no question.
 - Constants: `UPPER_SNAKE_CASE`.
 - Class order: fields → constructors → methods → `toString()` last.
@@ -93,6 +145,18 @@ deposit(interest, "Interest");                              // ...and act on it
 ```java
 private final double overdraftLimit;            // 1000 = "may owe up to 1000"
 return getBalance() - amount >= -overdraftLimit; // floor is -1000
+```
+
+### 2.7 Local variables vs fields (scope)
+- A **field** belongs to the object and keeps its value between method calls.
+- A **local variable** lives inside a method and is created fresh on every call.
+- Running totals, counters and other temporary results → **local variable**, so each call starts clean instead of reusing an old value.
+```java
+public double getTotalDeposits() {
+    double total = 0;                       // fresh every call
+    for (Account account : accounts) total += account.getBalance();
+    return total;
+}
 ```
 
 ---
@@ -156,6 +220,22 @@ Bank bank = new Bank(List.of(new EmailNotifier(), new SmsNotifier()));          
 - Testing becomes easy: pass a fake notifier that just records messages.
 - This is exactly what Spring does with constructor injection.
 
+### 3.4d Hook method: an empty body that children *may* override
+```java
+// Account
+public final void withdraw(double amount) { ...; removeFunds(...); afterWithdraw(); }
+protected void afterWithdraw() { }                       // does nothing by default
+
+// SavingsAccount
+private int withdrawalsThisMonth = 0;                    // no static → one counter per account
+@Override protected void afterWithdraw() { withdrawalsThisMonth++; }
+```
+| | Hook | Abstract method |
+|---|---|---|
+| Body | empty `{ }` | none |
+| Children | **may** override | **must** implement |
+| Use when | only *some* children care (current accounts don't count withdrawals) | *every* child needs its own version |
+
 ### 3.5 Always write `@Override`
 - A typo in the name (`canwithdraw`) becomes a compile error instead of a silent new method.
 
@@ -186,6 +266,11 @@ Bank bank = new Bank(List.of(new EmailNotifier(), new SmsNotifier()));          
 | **What you're allowed to call** | the **variable** type (`Account a`) | compile time |
 | **Which version runs** | the **object** type (`new SavingsAccount`) | runtime |
 - Java starts at the real object's class and uses its version, or goes up to the parent if the child has none.
+- This is called **dynamic dispatch** (runtime polymorphism):
+```java
+Account account = new SavingsAccount(customer, 2000);  // variable: Account, object: SavingsAccount
+account.processMonthEnd();                              // runs SavingsAccount's version
+```
 
 ### 5.2 One loop, many behaviours: no `instanceof` chains
 ```java
@@ -203,6 +288,17 @@ if (account instanceof InterestBearing ib) {   // test + typed view in one step
 - ❌ Avoid `if (a instanceof SavingsAccount) … else if (a instanceof CurrentAccount) …` chains that pick logic by concrete class. Move that logic into the classes instead.
 - ❌ **Mistake I almost made:** thinking I had to "reach `SavingsAccount`" to get the rate. `ib` *is* that object. The variable type only decides which methods I can call.
 
+### 5.2c Casting: same object, more specific "name tag"
+```java
+if (other instanceof Customer) {
+    Customer otherCustomer = (Customer) other;   // the old two-step way
+    System.out.println(otherCustomer.getId());
+}
+```
+- A cast creates **no new object** and doesn't change its real type. It only tells the compiler "treat this reference as a `Customer`", so you can call `Customer` methods.
+- Always check with `instanceof` first. Casting to the wrong type throws `ClassCastException`.
+- `if (other instanceof Customer c)` (pattern matching, 5.2b) does the check and the cast in one step.
+
 ### 5.3 `equals()` and `hashCode()` always together, on the same fields
 ```java
 @Override public boolean equals(Object o) {
@@ -213,6 +309,8 @@ if (account instanceof InterestBearing ib) {   // test + typed view in one step
 @Override public int hashCode() { return id.hashCode(); }
 ```
 - Hash collections check `hashCode` first, then `equals`. If they disagree, you get duplicates or failed lookups.
+- The default `Object.equals()` only asks "is this the **exact same object**?" Override it when two objects with the same identity (the same customer ID) should count as equal.
+- Use `first.equals(second)` to compare. `hashCode()` returns an `int` for hash collections; it's not something you pass to `equals()`.
 
 ### 5.4 Return `Optional<T>` instead of `null` for "might not exist"
 ```java
@@ -225,7 +323,15 @@ bank.findAccount("ACC9999").ifPresentOrElse(
 private String phone;                                   // null = no phone
 public Optional<String> getPhone() { return Optional.ofNullable(phone); }
 ```
-- `Optional.of(x)` **crashes** on null. `Optional.ofNullable(x)` gives `empty()`.
+- **Why it exists:** a return type of `Optional<Account>` says out loud "this might be missing", so the caller can't forget to handle it the way they can forget a `null` check.
+- `Optional.of(x)` **crashes** on null. `Optional.ofNullable(x)` gives `empty()`. `Optional.empty()` makes an empty one directly.
+- Getting the value out:
+
+| Method | If empty |
+|---|---|
+| `orElse(fallback)` | returns the fallback |
+| `orElseThrow()` | throws an exception |
+| `ifPresent(...)` / `ifPresentOrElse(...)` | runs nothing / runs the "else" code |
 - Act only if present, otherwise do nothing: `customer.getPhone().ifPresent(p -> send(p));`
 
 ### 5.5 Lambdas: a small piece of code handed to a method
@@ -342,9 +448,57 @@ String.format("%s earns %.1f%% per year (≈ %.2f LKR)", accNo, rate * 100, amou
 - It **returns** a String and prints nothing. Wrap it in `println(...)`.
 - Store fractions (`0.06`) for the maths, and multiply by 100 only for **display**.
 - ❌ **Mistake I made:** I printed a monthly *amount* under the label "Interest Rate". Make sure the label matches the value and its unit.
+- **Columns:** a number between `%` and the letter sets a width. A `-` means left-aligned.
+```java
+String.format("%-10s %10.2f", type, amount);
+// DEPOSIT      20000.00
+// WITHDRAWAL     500.00   ← everything lines up
+```
+  Make the text width at least as long as the longest value (`WITHDRAWAL` = 10).
+- ❌ **Mistake I made:** my first `Transaction.toString()` printed the raw `LocalDateTime` instead of the note. Show the field a reader actually needs.
 
 ### 7.5 Run with a clean compile when the IDE acts strangely
 - "Unresolved compilation problem" can come from a stale IDE build. Save all files, or compile from the terminal with `javac`.
 - **Debugging trick:** if the error mentions code **you never wrote** (a method signature or type that isn't in your files), the program is running a different copy of the code than the one you're editing. Search your source for it. If it isn't there, the problem is the build setup, not your code.
 - Tell the IDE exactly where your source lives (`"java.project.sourcePaths": ["src"]` in `.vscode/settings.json`). Otherwise it may also compile other folders that contain classes with the same names.
 - Keep `java.debug.settings.onBuildFailureProceed` set to `false`, so a failed build stops instead of running a broken program.
+
+---
+
+## 8. Collections and loops
+
+### 8.1 Generics: say what the collection holds
+```java
+List<Account> accounts = new ArrayList<>();
+```
+- `<Account>` is the element type. Adding the wrong kind of object is a **compile error**.
+- A `List<Account>` also holds `SavingsAccount` and `CurrentAccount` objects, because each one *is an* Account. That's what makes the polymorphic loop in 5.2 possible.
+
+### 8.2 `List` vs array
+| | Array | `List` (`ArrayList`) |
+|---|---|---|
+| Size | fixed when created | grows and shrinks |
+| Add an item | `arr[i] = x;` | `list.add(x);` |
+- Use a `List` when the number of items can change, like a bank gaining accounts.
+
+### 8.3 Enhanced `for` loop
+```java
+for (Account account : accounts) {
+    account.processMonthEnd();
+}
+```
+- Read `:` as "in": *for each `Account` called `account` in `accounts`*.
+- No index to manage. Use it whenever you just need to visit every item.
+
+### 8.4 Filtering: build a new list of matches
+```java
+List<Account> customerAccounts = new ArrayList<>();
+for (Account account : accounts) {
+    if (account.getOwner().getId().equals(customer.getId())) {
+        customerAccounts.add(account);
+    }
+}
+return customerAccounts;
+```
+- The original list isn't changed. The method returns a new list containing only the matches.
+- Compare Strings (and other objects) with `.equals()`, not `==`.
