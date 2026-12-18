@@ -3,7 +3,7 @@
 Concepts worth remembering and reusing in real programs.
 Each entry: **the rule**, a tiny example, and (where it happened) **the mistake I made** so I don't repeat it.
 
-_Last updated: Stage 10 complete (records, hooks, read-only views, `Collections`, aligned `String.format` columns). Merged in the old technique notebook (`Optional`, generics, loops, scope, casting)._
+_Last updated: Stage 11 (calling a method with no body, "every N times" counters). Stage 10 complete (records, hooks, read-only views, `Collections`, aligned `String.format` columns). Merged in the old technique notebook (`Optional`, generics, loops, scope, casting)._
 
 ---
 
@@ -159,6 +159,19 @@ public double getTotalDeposits() {
 }
 ```
 
+### 2.8 "Every N times" counters: count first, then check
+```java
+monthsSinceLastPayout++;                         // 1. this month happened
+if (monthsSinceLastPayout == MONTHS_PER_YEAR) {  // 2. was it the 12th?
+    payYearlyInterest();
+    monthsSinceLastPayout = 0;                   // 3. start a new year
+}
+```
+- Put the counter in the **one class that needs it**, as a `private` instance field (not `static`, not in the parent).
+- Test it with a loop that prints every step, and run it past **two** cycles: the second cycle catches reset bugs.
+- To check the order, trace the counter in a small table (call → value checked → value after).
+- ❌ **Mistake I made:** I checked *before* counting, so the FD paid after **13** months. I "fixed" it by starting the counter at 1. That works, but the name `monthSinceLastPayout` is now wrong (it's 1 right after a payout), and the `12` is a magic number.
+
 ---
 
 ## 3. Inheritance and abstraction
@@ -208,6 +221,24 @@ public class SavingsAccount extends Account implements InterestBearing { ... }
 ```
 - Put a capability in an interface when only **some** classes have it. Don't force every class to fake it (`return 0;`).
 - A `default` method keeps a formula in **one place**. Implementers don't re-write it.
+
+### 3.4b2 Calling a method that has no body
+- You **can** declare a method without a body: it's **abstract**, a *promise* that a body will exist. What can never happen is *running* a method with no body.
+- Java guarantees that never happens:
+  1. **Declaration = promise.** Interface methods are automatically `public abstract`.
+  2. **The compiler enforces it.** A concrete class that `implements` the interface (or `extends` the abstract class) won't compile without a body for every abstract method, so no object can exist with one missing.
+  3. **At runtime, the call goes to the real object.** A call like `getAnnualInterestRate()` really means `this.getAnnualInterestRate()`, and `this` is always a real object that has the body (dynamic dispatch, 5.1).
+```java
+// InterestBearing
+double getAnnualInterestRate();                          // no body: a promise
+default double calculateMonthlyInterest(double bal) {
+    return bal * getAnnualInterestRate() / 12;           // called anyway
+}
+// SavingsAccount implements InterestBearing
+public double getAnnualInterestRate() { return 0.06; }   // the body that actually runs
+```
+- Same pattern as `Account.withdraw()` calling the abstract `canWithdraw()`: the parent or interface writes the **steps or formula once**, and each class fills in **its own piece**.
+- ❌ **Confusion I had:** I thought "you can't declare a method without a body, you can only call one." It's the reverse: you can **declare** it without a body, and the call always lands on a body supplied by the real object's class.
 
 ### 3.4c Dependency injection: receive collaborators, don't create them
 ```java

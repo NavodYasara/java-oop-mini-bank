@@ -1,5 +1,4 @@
 package bank.notification;
-
 import bank.model.Customer;
 
 public class SmsNotifier implements Notifier {

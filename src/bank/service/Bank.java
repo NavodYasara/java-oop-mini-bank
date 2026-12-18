@@ -4,6 +4,7 @@ import java.util.Optional;
 import bank.exception.InsufficientFundsException;
 import bank.model.Account;
 import bank.model.Customer;
+import bank.model.FixedDepositAccount;
 import bank.model.CurrentAccount;
 import bank.model.SavingsAccount;
 import bank.model.InterestBearing;
@@ -27,18 +28,25 @@ public class Bank {
     }
 
     public SavingsAccount openSavingsAccount(Customer c, double initialDeposit) {
-        SavingsAccount account = new SavingsAccount(c, initialDeposit);
-        accounts.add(account);
+        SavingsAccount savingAcc = new SavingsAccount(c, initialDeposit);
+        accounts.add(savingAcc);
         notify(c, "Your savings account has been opened with initial deposit of " + initialDeposit);
-        return account;
+        return savingAcc;
     }
 
     public CurrentAccount openCurrentAccount(Customer c, double initialDeposit, double overdraft) {
-        CurrentAccount account = new CurrentAccount(c, initialDeposit, overdraft);
-        accounts.add(account);
-        notify(c, "Your current account has been opened with initial deposit of " + initialDeposit
+        CurrentAccount currentAcc = new CurrentAccount(c, initialDeposit, overdraft);
+        accounts.add(currentAcc);
+        notify(c, "Your new current account has been opened with initial deposit of " + initialDeposit
                 + " and overdraft limit of " + overdraft);
-        return account;
+        return currentAcc;
+    }
+
+    public FixedDepositAccount openFixedDepositAccount(Customer c, double initialDeposit) {
+        FixedDepositAccount fixedAcc = new FixedDepositAccount(c, initialDeposit);
+        accounts.add(fixedAcc);
+        notify(c, "Your FD account has been opened with initial deposit of " + initialDeposit);
+        return fixedAcc;
     }
 
     public void runMonthEnd() {
