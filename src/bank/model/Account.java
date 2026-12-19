@@ -27,7 +27,7 @@ abstract public class Account {
 
     /* ACCOUNT DETAILS ############################################# */
 
-    protected Account(Customer owner, double openingBalance) {        
+    protected Account(Customer owner, double openingBalance) {
         if (owner == null) {
             throw new IllegalArgumentException("owner is null");
         }
@@ -51,6 +51,7 @@ abstract public class Account {
     }
 
     public abstract String getAccountType(); /* abstract method */
+
     public abstract void processMonthEnd(); /* abstract method */
 
     /* ACTIONS (TRANSACTION) ############################################# */

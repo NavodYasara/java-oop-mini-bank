@@ -3,7 +3,7 @@
 Concepts worth remembering and reusing in real programs.
 Each entry: **the rule**, a tiny example, and (where it happened) **the mistake I made** so I don't repeat it.
 
-_Last updated: Stage 11 (calling a method with no body, "every N times" counters). Stage 10 complete (records, hooks, read-only views, `Collections`, aligned `String.format` columns). Merged in the old technique notebook (`Optional`, generics, loops, scope, casting)._
+_Last updated: Stage 11 (calling a method with no body, "every N times" counters, testing with a fake, `List.contains` vs `String.contains`). Stage 10 complete (records, hooks, read-only views, `Collections`, aligned `String.format` columns). Merged in the old technique notebook (`Optional`, generics, loops, scope, casting)._
 
 ---
 
@@ -250,6 +250,19 @@ Bank bank = new Bank(List.of(new EmailNotifier(), new SmsNotifier()));          
 - `List.copyOf(...)` takes a private, unmodifiable copy, so the caller can't change the list afterwards.
 - Testing becomes easy: pass a fake notifier that just records messages.
 - This is exactly what Spring does with constructor injection.
+
+### 3.4c2 Testing with a fake: DI's biggest payoff
+```java
+FakeNotifier fake = new FakeNotifier();          // keep your OWN reference
+Bank bank = new Bank(List.of(fake));             // Bank only sees "a Notifier"
+bank.openSavingsAccount(customer, 1000);
+if (fake.getMessages().size() == 1 && fake.getMessages().get(0).contains("opened")) PASS else FAIL
+```
+- The fake records instead of acting (no printing, no real SMS), so the test is silent and repeatable.
+- **Arrange → Act → Assert:** set up, do one thing, check the result. JUnit tests follow the same shape.
+- **Break the test on purpose:** check for a wrong word and make sure it says FAIL. A test that can't fail proves nothing.
+- `list.contains(x)` asks whether an **element equals** x. `string.contains(x)` asks whether the text **appears inside**. To search within a message, use `get(i)` first.
+- ❌ **Confusion I had:** I wrote `getMessages().contains("")`. That's the wrong `contains`, and an empty `""` matches every string anyway.
 
 ### 3.4d Hook method: an empty body that children *may* override
 ```java
@@ -533,3 +546,14 @@ return customerAccounts;
 ```
 - The original list isn't changed. The method returns a new list containing only the matches.
 - Compare Strings (and other objects) with `.equals()`, not `==`.
+
+### 8.5 `List.contains` vs `String.contains`
+```java
+List<String> messages = List.of("Your savings account has been opened ...");
+messages.contains("opened");          // false: no element is EXACTLY "opened"
+messages.get(0).contains("opened");   // true: the word is INSIDE the first message
+```
+- `List.contains(x)` asks whether a **whole element** equals `x`. `String.contains(x)` asks whether `x` appears **inside** the text.
+- To search inside the messages, take one out first (`get(0)`) or loop over them.
+- `anything.contains("")` is always `true`. A test that checks for `""` can never fail.
+- ❌ **Mistake I made:** my `FakeNotifier` test used `getMessages().contains(...)` and would never have matched the sentence.

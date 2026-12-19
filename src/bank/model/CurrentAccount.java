@@ -2,6 +2,7 @@ package bank.model;
 
 public class CurrentAccount extends Account {
     private final double overdraftLimit;
+    private static final double withdrawCharge = 2;
 
     public CurrentAccount(Customer owner, double openingBalance, double overdraftLimit) {
         super(owner, openingBalance);
@@ -33,4 +34,10 @@ public class CurrentAccount extends Account {
             removeFunds(25, TransactionType.FEE, "Overdraft fee");
         }
     }
+
+    @Override
+    protected void afterWithdraw() {
+        removeFunds(withdrawCharge, TransactionType.FEE, "withdraw charge applied");
+    }
+
 }
