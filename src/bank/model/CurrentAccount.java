@@ -1,19 +1,21 @@
 package bank.model;
 
-public class CurrentAccount extends Account {
-    private final double overdraftLimit;
-    private static final double withdrawCharge = 2;
+import java.math.BigDecimal;
 
-    public CurrentAccount(Customer owner, double openingBalance, double overdraftLimit) {
+public class CurrentAccount extends Account {
+    private final BigDecimal overdraftLimit;
+    private static final BigDecimal withdrawCharge = new BigDecimal("2");
+
+    public CurrentAccount(Customer owner, BigDecimal openingBalance, BigDecimal overdraftLimit) {
         super(owner, openingBalance);
-        if (overdraftLimit < 0) {
+        if (overdraftLimit.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Overdraft limit can't be negative");
         }
         this.overdraftLimit = overdraftLimit;
     }
 
-    public CurrentAccount(Customer owner, double openingBalance) {
-        this(owner, openingBalance, 1000);
+    public CurrentAccount(Customer owner, BigDecimal openingBalance) {
+        this(owner, openingBalance, new BigDecimal("1000"));
     }
 
     @Override
@@ -22,16 +24,16 @@ public class CurrentAccount extends Account {
     }
 
     @Override
-    protected boolean canWithdraw(double amount) {
-        return getBalance() - amount >= -overdraftLimit;
+    protected boolean canWithdraw(BigDecimal amount) {
+        return getBalance().subtract(amount).compareTo(overdraftLimit.negate()) >= 0;
     }
 
     @Override
     public void processMonthEnd() {
-        double balance = getBalance();
-        if (balance < 0) {
+        BigDecimal balance = getBalance();
+        if (balance.compareTo(BigDecimal.ZERO) < 0) {
             // todo: charge Rs.25 if balance<0
-            removeFunds(25, TransactionType.FEE, "Overdraft fee");
+            removeFunds(new BigDecimal("25"), TransactionType.FEE, "Overdraft fee");
         }
     }
 

@@ -5,11 +5,12 @@ import java.util.List;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import bank.exception.InsufficientFundsException;
+import java.math.BigDecimal;
 
 abstract public class Account {
     private final String accountNumber;
     private final Customer owner;
-    private double balance;
+    private BigDecimal balance = BigDecimal.ZERO;
     private static int nextNumber = 1000;
     private final List<Transaction> transactions = new ArrayList<>();
 
@@ -19,7 +20,7 @@ abstract public class Account {
         return Collections.unmodifiableList(transactions);
     }
 
-    private void recordTransaction(TransactionType type, double amount, String note) {
+    private void recordTransaction(TransactionType type, BigDecimal amount, String note) {
         LocalDateTime time = LocalDateTime.now();
         Transaction tx = new Transaction(type, amount, balance, note, time);
         transactions.add(tx);
@@ -27,18 +28,18 @@ abstract public class Account {
 
     /* ACCOUNT DETAILS ############################################# */
 
-    protected Account(Customer owner, double openingBalance) {
+    protected Account(Customer owner, BigDecimal openingBalance) {
         if (owner == null) {
             throw new IllegalArgumentException("owner is null");
         }
         this.owner = owner;
         this.accountNumber = "ACC" + (nextNumber++);
-        if (openingBalance > 0) {
+        if (openingBalance.compareTo(BigDecimal.ZERO) > 0) {
             deposit(openingBalance, "Opening balance");
         }
     }
 
-    public double getBalance() {
+    public BigDecimal getBalance() {
         return balance;
     }
 
@@ -56,16 +57,16 @@ abstract public class Account {
 
     /* ACTIONS (TRANSACTION) ############################################# */
 
-    public final void deposit(double amount) {
+    public final void deposit(BigDecimal amount) {
         deposit(amount, "Cash deposit");
     }
 
-    public final void deposit(double amount, String note) {
+    public final void deposit(BigDecimal amount, String note) {
         addFunds(amount, TransactionType.DEPOSIT, note);
     }
 
-    public final void withdraw(double amount) throws InsufficientFundsException {
-        if (amount <= 0) {
+    public final void withdraw(BigDecimal amount) throws InsufficientFundsException {
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("mininum amount is 1 LKR");
         } else if (!canWithdraw(amount)) {
             throw new InsufficientFundsException(accountNumber, amount, balance);
@@ -75,21 +76,22 @@ abstract public class Account {
         }
     }
 
-    protected abstract boolean canWithdraw(double amount); /* abstract method */
+    protected abstract boolean canWithdraw(BigDecimal amount); /* abstract method */
 
-    protected void addFunds(double amount, TransactionType type, String note) {
-        if (amount <= 0) {
+    protected void addFunds(BigDecimal amount, TransactionType type, String note) {
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Amount must be positive");
         }
-        balance += amount;
+        // balance += amount;
+        balance = balance.add(amount);
         recordTransaction(type, amount, note);
     }
 
-    protected void removeFunds(double amount, TransactionType type, String note) {
-        if (amount <= 0) {
+    protected void removeFunds(BigDecimal amount, TransactionType type, String note) {
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Amount must be positive");
         }
-        balance -= amount;
+        balance = balance.subtract(amount);
         recordTransaction(type, amount, note);
     }
 

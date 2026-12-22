@@ -1,13 +1,17 @@
 package bank.model;
 
-public interface InterestBearing {
-    double getAnnualInterestRate();  /* public abstract since a Interface method  */ 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
-    default double calculateMonthlyInterest(double balance) {
-        return (balance * getAnnualInterestRate()) / 12;
+public interface InterestBearing {
+    BigDecimal getAnnualInterestRate();  /* public abstract since a Interface method  */
+
+    default BigDecimal calculateMonthlyInterest(BigDecimal balance) {
+        return balance.multiply(getAnnualInterestRate())
+                .divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
     }
 
-    default double calculateYearlyInterest(double balance){
-        return (balance * getAnnualInterestRate());
+    default BigDecimal calculateYearlyInterest(BigDecimal balance) {
+        return balance.multiply(getAnnualInterestRate()).setScale(2, RoundingMode.HALF_UP);
     }
 }

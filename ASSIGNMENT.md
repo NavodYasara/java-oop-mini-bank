@@ -711,7 +711,7 @@ Do these **without hints**. If you can, you really understand OOP.
 3. ✅ ⭐ **`FakeNotifier`**: stores messages in a `List<String>` instead of printing them. Create a bank with it, open an account, and check (with `if` and a printed PASS or FAIL) that a "Welcome" message was recorded. This is how unit tests with DI work.
 4. ✅ **Overdraft fee on every withdrawal**: make `CurrentAccount` charge 2.00 per withdrawal using the hook method.
 5. ✅ **`Branch`**: a class that **has** a name and a list of accounts, and can report its total balance. Use composition, not inheritance.
-6. **Money done right**: replace `double` with `BigDecimal` everywhere. First, print `0.1 + 0.2` in Java to see why real banks never use `double`.
+6. ✅ **Money done right**: replace `double` with `BigDecimal` everywhere. First, print `0.1 + 0.2` in Java to see why real banks never use `double`.
 7. **Bonus, interactive menu**: use `Scanner` to build a console menu (1. open account, 2. deposit, 3. withdraw, 4. transfer, 5. month end, 6. print, 0. exit).
 
 ---

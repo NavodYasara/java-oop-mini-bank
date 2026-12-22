@@ -1,6 +1,7 @@
 package bank.service;
 
 import bank.model.*;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Collections;
@@ -25,17 +26,17 @@ public class Branch {
     }
 
     public void addAccount(Account account) {
-        if (accounts == null) {
+        if (account == null) {
             throw new IllegalArgumentException("No account created in this branch to get");
         }
         accounts.add(account);
     }
 
-    public double getTotalBalance() {
-        double total = 0; // local variable, fresh on every call
+    public BigDecimal getTotalBalance() {
+        BigDecimal total = BigDecimal.ZERO; // local variable, fresh on every call
         for (Account account : accounts) {
-            double balance = account.getBalance();
-            total += balance;
+            BigDecimal balance = account.getBalance();
+            total = total.add(balance);
         }
         return total;
     }

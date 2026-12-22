@@ -1,16 +1,18 @@
 package bank.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record Transaction(
                 TransactionType type,
-                double amount,
-                double balanceAfter,
+                BigDecimal amount,
+                BigDecimal balanceAfter,
                 String note,
-                LocalDateTime time) {
+                LocalDateTime time
+        ) {
 
         public Transaction {
-                if (amount < 0) {
+                if (amount.compareTo(BigDecimal.ZERO) < 0) {
                         throw new IllegalArgumentException("Amount cannot be negative");
                 }
         }

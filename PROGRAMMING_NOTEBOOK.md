@@ -3,7 +3,7 @@
 Concepts worth remembering and reusing in real programs.
 Each entry: **the rule**, a tiny example, and (where it happened) **the mistake I made** so I don't repeat it.
 
-_Last updated: Stage 11 (calling a method with no body, "every N times" counters, testing with a fake, `List.contains` vs `String.contains`, guarding inputs). Stage 10 complete (records, hooks, read-only views, `Collections`, aligned `String.format` columns). Merged in the old technique notebook (`Optional`, generics, loops, scope, casting)._
+_Last updated: Stage 11 (calling a method with no body, "every N times" counters, testing with a fake, `List.contains` vs `String.contains`, guarding inputs, `BigDecimal` for money). Stage 10 complete (records, hooks, read-only views, `Collections`, aligned `String.format` columns). Merged in the old technique notebook (`Optional`, generics, loops, scope, casting)._
 
 ---
 
@@ -516,6 +516,31 @@ String.format("%-10s %10.2f", type, amount);
 ```
   Make the text width at least as long as the longest value (`WITHDRAWAL` = 10).
 - ❌ **Mistake I made:** my first `Transaction.toString()` printed the raw `LocalDateTime` instead of the note. Show the field a reader actually needs.
+
+### 7.7 Money: `BigDecimal`, never `double`
+```java
+System.out.println(0.1 + 0.2);                                       // 0.30000000000000004
+System.out.println(new BigDecimal("0.1").add(new BigDecimal("0.2"))); // 0.3
+```
+- `double` stores binary fractions, and 0.1 can't be written exactly in binary (like 1/3 in decimal), so tiny errors appear and add up.
+- No operators on objects, so use methods:
+
+| `double` | `BigDecimal` |
+|---|---|
+| `a + b` / `a - b` / `a * b` | `a.add(b)` / `a.subtract(b)` / `a.multiply(b)` |
+| `a / b` | `a.divide(b, 2, RoundingMode.HALF_UP)` |
+| `a < b`, `a >= b` | `a.compareTo(b) < 0`, `a.compareTo(b) >= 0` |
+| `a == b` | `a.compareTo(b) == 0` (**not** `equals`: `2.0` and `2.00` differ) |
+| `-a` | `a.negate()` |
+
+- **Immutable:** `a.add(b)` returns a **new** number. Store it: `balance = balance.add(amount);`
+- **Create from a String:** `new BigDecimal("0.06")`. `new BigDecimal(0.06)` copies the double's error.
+- **Fields start as `null`**, not `0`: write `private BigDecimal balance = BigDecimal.ZERO;`
+- **Divide with a scale and rounding rule.** Without a scale it keeps the dividend's scale (`100000` has scale 0, so 817.50 would round to 818), and a non-terminating result (1/3) throws.
+- **Don't convert back to `double`** (`.doubleValue()`) in the middle of a calculation: the errors come back. Rates, limits, fees and totals are `BigDecimal` too.
+- `String.format("%.2f", bigDecimal)` works, so display code barely changes.
+- Convert **one class at a time**, starting with the class that owns the money, and let the compiler list what breaks.
+- ❌ **Mistakes I made:** `balance.add(amount);` with the result thrown away, and a `BigDecimal balance;` field that was `null` and crashed the opening deposit.
 
 ### 7.5 Run with a clean compile when the IDE acts strangely
 - "Unresolved compilation problem" can come from a stale IDE build. Save all files, or compile from the terminal with `javac`.

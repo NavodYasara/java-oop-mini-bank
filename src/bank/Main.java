@@ -5,6 +5,7 @@ import bank.exception.InsufficientFundsException;
 import bank.model.*;
 import bank.service.*;
 import bank.notification.*;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class Main {
@@ -37,9 +38,9 @@ public class Main {
         /* ------------------------------------------------------------------------ */
 
         section("Opening accounts (notifications sent)");
-        FixedDepositAccount navodFixed = bank.openFixedDepositAccount(navod, 100000);
-        CurrentAccount kasunCurrent = bank.openCurrentAccount(kasun, 10000, 10000);
-        SavingsAccount nimalSaving = bank.openSavingsAccount(nimal, 5000);
+        FixedDepositAccount navodFixed = bank.openFixedDepositAccount(navod, new BigDecimal("100000"));
+        CurrentAccount kasunCurrent = bank.openCurrentAccount(kasun, new BigDecimal("10000"), new BigDecimal("10000"));
+        SavingsAccount nimalSaving = bank.openSavingsAccount(nimal, new BigDecimal("5000"));
 
         // Branches //
         section("Branch creation");
@@ -55,8 +56,8 @@ public class Main {
         section("Withdrawal");
 
         try {
-            kasunCurrent.withdraw(2000);
-            System.out.println("  [ OK ]  Withdrew " + money(2000));
+            kasunCurrent.withdraw(new BigDecimal("2000"));
+            System.out.println("  [ OK ]  Withdrew " + money(new BigDecimal("2000")));
         } catch (InsufficientFundsException e) {
             System.out.println("  [FAIL]  Withdrawal failed: " + e.getMessage());
         }
@@ -89,10 +90,10 @@ public class Main {
         section("Polymorphism");
         System.out.println("  Navod's account type : " + navodVariable.getAccountType());
 
-        section("Transfer ACC1002 -> ACC1001 (" + money(5000) + ")");
+        section("Transfer ACC1002 -> ACC1001 (" + money(new BigDecimal("5000")) + ")");
         System.out.println("  From found : " + bank.findAccount("ACC1002").isPresent());
         System.out.println("  To found   : " + bank.findAccount("ACC1001").isPresent());
-        bank.transfer("ACC1002", "ACC1001", 5000);
+        bank.transfer("ACC1002", "ACC1001", new BigDecimal("5000"));
 
         section("Accounts after transfer");
         bank.printAllAccounts();
@@ -102,11 +103,11 @@ public class Main {
         System.out.println("  Navod FD balance : " + money(navodFixed.getBalance()));
 
         // Transaction simulate test
+        section("Transaction record");
         /* ------------------------------------------------------------------------ */
 
-        section("Transaction record");
         try {
-            Transaction tx = new Transaction(TransactionType.DEPOSIT, 500, 1500, "Test",
+            Transaction tx = new Transaction(TransactionType.DEPOSIT, new BigDecimal("500"), new BigDecimal("1500"), "Test",
                     LocalDateTime.now());
             System.out.println("  " + tx); // auto-generated toString
             System.out.println("  Amount : " + money(tx.amount())); // getter, no "get"
@@ -130,7 +131,7 @@ public class Main {
         section("Self-check: notification on account opening");
         FakeNotifier fakeObj = new FakeNotifier();
         Bank testBank = new Bank(List.of(fakeObj));
-        testBank.openSavingsAccount(navod, 1000);
+        testBank.openSavingsAccount(navod, new BigDecimal("1000"));
 
         // System.out.println("output" + fakeObj.getMessages());
         if (fakeObj.getMessages().size() == 1 && fakeObj.getMessages().get(0).contains("opened")) {
@@ -142,6 +143,12 @@ public class Main {
         System.out.println();
         System.out.println("=".repeat(WIDTH));
 
+        // BigDecimal challage //
+        section("BigDecimal challage");
+        /* ------------------------------------------------------------------------ */
+
+        System.out.println(0.1 + 0.2);
+        System.out.println(new BigDecimal("0.1").add(new BigDecimal("0.2")));
     }
 
     private static final int WIDTH = 64;
@@ -154,7 +161,7 @@ public class Main {
     }
 
     /** 100000 -> "LKR 100,000.00" */
-    private static String money(double amount) {
+    private static String money(BigDecimal amount) {
         return String.format(java.util.Locale.US, "LKR %,.2f", amount);
     }
 

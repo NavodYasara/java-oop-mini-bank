@@ -9,6 +9,7 @@ import bank.model.CurrentAccount;
 import bank.model.SavingsAccount;
 import bank.model.InterestBearing;
 import bank.notification.Notifier;
+import java.math.BigDecimal;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,14 +28,14 @@ public class Bank {
         }
     }
 
-    public SavingsAccount openSavingsAccount(Customer c, double initialDeposit) {
+    public SavingsAccount openSavingsAccount(Customer c, BigDecimal initialDeposit) {
         SavingsAccount savingAcc = new SavingsAccount(c, initialDeposit);
         accounts.add(savingAcc);
         notify(c, "Your savings account has been opened with initial deposit of " + initialDeposit);
         return savingAcc;
     }
 
-    public CurrentAccount openCurrentAccount(Customer c, double initialDeposit, double overdraft) {
+    public CurrentAccount openCurrentAccount(Customer c, BigDecimal initialDeposit, BigDecimal overdraft) {
         CurrentAccount currentAcc = new CurrentAccount(c, initialDeposit, overdraft);
         accounts.add(currentAcc);
         notify(c, "Your new current account has been opened with initial deposit of " + initialDeposit
@@ -42,7 +43,7 @@ public class Bank {
         return currentAcc;
     }
 
-    public FixedDepositAccount openFixedDepositAccount(Customer c, double initialDeposit) {
+    public FixedDepositAccount openFixedDepositAccount(Customer c, BigDecimal initialDeposit) {
         FixedDepositAccount fixedAcc = new FixedDepositAccount(c, initialDeposit);
         accounts.add(fixedAcc);
         notify(c, "Your FD account has been opened with initial deposit of " + initialDeposit);
@@ -61,10 +62,10 @@ public class Bank {
         }
     }
 
-    public double getTotalDeposits() {
-        double totalBalance = 0;
+    public BigDecimal getTotalDeposits() {
+        BigDecimal totalBalance = BigDecimal.ZERO;
         for (Account account : accounts) {
-            totalBalance += account.getBalance();
+            totalBalance = totalBalance.add(account.getBalance());
         }
         return totalBalance;
     }
@@ -88,7 +89,7 @@ public class Bank {
         return matches;
     }
 
-    public boolean transfer(String fromAccNumber, String toAccNumber, double amount) {
+    public boolean transfer(String fromAccNumber, String toAccNumber, BigDecimal amount) {
         Optional<Account> fromAcc = findAccount(fromAccNumber);
         Optional<Account> toAcc = findAccount(toAccNumber);
 
@@ -123,7 +124,7 @@ public class Bank {
                 // print account number and interest rate
                 System.out.println(String.format("%s earns %.1f%% per year (≈ %.2f LKR this month)",
                         account.getAccountNumber(), // → %s
-                        ib.getAnnualInterestRate() * 100, // → %.1f%% (0.06 → 6.0)
+                        ib.getAnnualInterestRate().multiply(BigDecimal.valueOf(100)), // → %.1f%% (0.06 → 6.0)
                         ib.calculateMonthlyInterest(account.getBalance()))); // → %.2f
             }
         }
