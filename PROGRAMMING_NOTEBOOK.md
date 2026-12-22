@@ -3,7 +3,7 @@
 Concepts worth remembering and reusing in real programs.
 Each entry: **the rule**, a tiny example, and (where it happened) **the mistake I made** so I don't repeat it.
 
-_Last updated: Stage 11 (calling a method with no body, "every N times" counters, testing with a fake, `List.contains` vs `String.contains`). Stage 10 complete (records, hooks, read-only views, `Collections`, aligned `String.format` columns). Merged in the old technique notebook (`Optional`, generics, loops, scope, casting)._
+_Last updated: Stage 11 (calling a method with no body, "every N times" counters, testing with a fake, `List.contains` vs `String.contains`, guarding inputs). Stage 10 complete (records, hooks, read-only views, `Collections`, aligned `String.format` columns). Merged in the old technique notebook (`Optional`, generics, loops, scope, casting)._
 
 ---
 
@@ -95,6 +95,22 @@ public record Transaction(TransactionType type, double amount, double balanceAft
 ### 1.6e Let the caller say *why*: don't hard-code what a method can't know
 - ❌ **Mistake I made:** `addFunds` always recorded `DEPOSIT`, so interest showed up as a deposit and `INTEREST`/`FEE` never appeared. Only the **caller** knows why money moved, so it's a parameter: `addFunds(amount, TransactionType.INTEREST, note)`.
 - ❌ **Mistake I made:** while adding that parameter, I typed `removeFunds(overdraftLimit, …)` and charged a 1000 fee instead of 25. Rerunning and comparing balances (−425 → −1400) caught it. Named constants (`OVERDRAFT_FEE`) prevent this kind of mix-up.
+
+### 1.6f Guard the door, not the room you built yourself
+```java
+private final List<Account> accounts = new ArrayList<>();   // can never be null
+
+public void addAccount(Account account) {
+    if (account == null) throw new IllegalArgumentException("account is null");   // data from OUTSIDE: check it
+    accounts.add(account);
+}
+public List<Account> getAccounts() { return Collections.unmodifiableList(accounts); }   // no null check needed
+```
+- Validate what **comes in** (parameters). Don't check a field you initialised yourself and never reassign: that check can never fail.
+- An empty list is a normal state, not an error. Don't throw for it.
+- Without the guard in `addAccount`, a `null` is accepted silently and crashes later in `getTotalBalance()`, far from the real cause.
+- Setters and mutators return `void`. `return this.x = x;` compiles but misleads.
+- ❌ **Mistake I made:** a null check inside `getAccounts()` that could never trigger, a setter that returned a `String`, and no check where it was needed.
 
 ### 1.7 Naming
 - Plural for collections: `getTransactions()`, `getAccountsOf()`. A method returning a list shouldn't sound like it returns one item.

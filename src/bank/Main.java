@@ -2,18 +2,9 @@ package bank;
 
 import java.util.List;
 import bank.exception.InsufficientFundsException;
-import bank.model.Account;
-import bank.model.CurrentAccount;
-import bank.model.Customer;
-import bank.model.SavingsAccount;
-import bank.model.FixedDepositAccount;
-import bank.service.Bank;
-import bank.notification.EmailNotifier;
-import bank.notification.FakeNotifier;
-import bank.notification.SmsNotifier;
-import bank.notification.WhatsAppNotifier;
-import bank.model.Transaction;
-import bank.model.TransactionType;
+import bank.model.*;
+import bank.service.*;
+import bank.notification.*;
 import java.time.LocalDateTime;
 
 public class Main {
@@ -21,7 +12,7 @@ public class Main {
     public static void main(String[] args) {
 
         // Create objects from the Customers //
-        // ########################################################
+        /* ------------------------------------------------------------------------ */
 
         Customer navod = new Customer("Navod", "navod@gmail.com", null);
         Customer nimal = new Customer("Nimal", "nimal@gmail.com", null);
@@ -43,15 +34,24 @@ public class Main {
         Bank bank = new Bank(List.of(new EmailNotifier(), new SmsNotifier(), new WhatsAppNotifier()));
 
         // Create an accounts //
-        // #######################################################################
+        /* ------------------------------------------------------------------------ */
 
         section("Opening accounts (notifications sent)");
         FixedDepositAccount navodFixed = bank.openFixedDepositAccount(navod, 100000);
         CurrentAccount kasunCurrent = new CurrentAccount(navod, 10000);
         SavingsAccount nimalSaving = new SavingsAccount(nimal, 5000);
 
+        // Branches //
+        section("Branch creation");
+        /** Create Branches: ------------------------------ */
+        Branch galleBranch = new Branch("Galle-Fort");
+        galleBranch.addAccount(nimalSaving);
+        galleBranch.addAccount(kasunCurrent);
+
+        System.out.println("total balance of the branch: " + galleBranch.getTotalBalance());
+
         // withdraw //
-        // #################################################################################
+        /* ------------------------------------------------------------------------ */
         section("Withdrawal");
 
         try {
@@ -61,12 +61,12 @@ public class Main {
             System.out.println("  [FAIL]  Withdrawal failed: " + e.getMessage());
         }
 
-        // #################################################################################
+        /* ------------------------------------------------------------------------ */
 
         section("Accounts in the bank");
         bank.printAllAccounts();
 
-        // #################################################################################
+        /* ------------------------------------------------------------------------ */
 
         section("Month-end processes");
 
@@ -82,7 +82,7 @@ public class Main {
             System.out.println("  [FAIL]  " + e.getMessage());
         }
 
-        // #############################################################################################
+        /* ------------------------------------------------------------------------ */
 
         // Account variableName = nimalSaving;
         Account navodVariable = navodFixed;
@@ -102,7 +102,7 @@ public class Main {
         System.out.println("  Navod FD balance : " + money(navodFixed.getBalance()));
 
         // Transaction simulate test
-        // //################################################################
+        /* ------------------------------------------------------------------------ */
 
         section("Transaction record");
         try {
@@ -114,7 +114,7 @@ public class Main {
             System.out.println("  [FAIL]  " + e.getMessage());
         }
 
-        // ############################################################################################
+        /* ------------------------------------------------------------------------ */
 
         section("Nimal's savings history");
         nimalSaving.getTransactions().forEach(t -> System.out.println("  " + t));
@@ -124,7 +124,7 @@ public class Main {
             System.out.println("  [ OK ]  History cannot be modified from outside");
         }
 
-        // ############################################################################################
+        /* ------------------------------------------------------------------------ */
 
         // bank.runMonthEnd();
         section("Self-check: notification on account opening");
@@ -141,6 +141,7 @@ public class Main {
 
         System.out.println();
         System.out.println("=".repeat(WIDTH));
+
     }
 
     private static final int WIDTH = 64;
