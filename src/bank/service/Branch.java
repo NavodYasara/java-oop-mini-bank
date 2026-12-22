@@ -13,21 +13,21 @@ public class Branch {
         this.setBranchName(branchName);
     }
 
-    public String setBranchName(String branchName) {
+    private void setBranchName(String branchName) {
         if (branchName == null || branchName.isBlank()) {
             throw new IllegalArgumentException("branchName cannot be empty");
         }
-        return this.branchName = branchName.trim();
+        this.branchName = branchName.trim();
     }
 
     public List<Account> getAccounts() {
-        if (accounts == null) {
-            throw new IllegalArgumentException("No account created in this branch to get");
-        }
         return Collections.unmodifiableList(accounts);
     }
 
     public void addAccount(Account account) {
+        if (accounts == null) {
+            throw new IllegalArgumentException("No account created in this branch to get");
+        }
         accounts.add(account);
     }
 

@@ -38,8 +38,8 @@ public class Main {
 
         section("Opening accounts (notifications sent)");
         FixedDepositAccount navodFixed = bank.openFixedDepositAccount(navod, 100000);
-        CurrentAccount kasunCurrent = new CurrentAccount(navod, 10000);
-        SavingsAccount nimalSaving = new SavingsAccount(nimal, 5000);
+        CurrentAccount kasunCurrent = bank.openCurrentAccount(kasun, 10000, 10000);
+        SavingsAccount nimalSaving = bank.openSavingsAccount(nimal, 5000);
 
         // Branches //
         section("Branch creation");
