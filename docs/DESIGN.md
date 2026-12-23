@@ -22,7 +22,10 @@ This document explains **why** the Mini Bank code looks the way it does. For eac
 12. [`Optional<Account>` instead of `null`](#12-optionalaccount-instead-of-null)
 13. [Checked exception for insufficient funds](#13-checked-exception-for-insufficient-funds)
 14. [Two kinds of failure, two kinds of exception](#14-two-kinds-of-failure-two-kinds-of-exception)
-15. [Known limitations](#15-known-limitations)
+15. [Money is `BigDecimal`, not `double`](#15-money-is-bigdecimal-not-double)
+16. [New behaviour by adding classes, not editing loops](#16-new-behaviour-by-adding-classes-not-editing-loops)
+17. [`Main` is a thin console menu](#17-main-is-a-thin-console-menu)
+18. [Known limitations](#18-known-limitations)
 
 ---
 
@@ -174,11 +177,36 @@ public class InsufficientFundsException extends Exception { ... }
 | **Programming error / bad input** | negative amount, null owner, invalid email | `IllegalArgumentException` (unchecked) | it shouldn't happen if the calling code is correct. Fix the caller |
 | **Expected business outcome** | not enough money | `InsufficientFundsException` (checked) | it *will* happen in normal use, and callers must plan for it |
 
-## 15. Known limitations
+## 15. Money is `BigDecimal`, not `double`
+
+- **Before:** every amount was a `double`. `0.1 + 0.2` gives `0.30000000000000004`, and over many interest payments such errors add up.
+- **Now:** amounts, balances, limits and rates are `BigDecimal`, created from a `String` (`new BigDecimal("0.06")`), because `new BigDecimal(0.06)` copies the double's error.
+- `BigDecimal` is immutable, so every operation returns a new value that must be assigned. Values are compared with `compareTo`, not `equals` or `==`.
+- Rounding is now my decision to make, not an accident of the hardware.
+
+## 16. New behaviour by adding classes, not editing loops
+
+`FixedDepositAccount` and `WhatsAppNotifier` were added **without editing** `runMonthEnd()`, `transfer()`, `printInterestReport()` or `Bank`'s notification loop.
+
+- `runMonthEnd()` calls `processMonthEnd()` on every `Account`, so a new account type is picked up automatically.
+- The interest report asks "can this earn interest?" (`InterestBearing`), so the new FD account appears in it for free.
+- `Bank` only knows the `Notifier` interface, so a new channel only changes the list that `Main` passes in.
+- `FakeNotifier` is the same idea used for testing: swap in a notifier that records messages, and check them.
+- `CurrentAccount` charges its per-withdrawal fee by overriding the `afterWithdraw()` hook, so the `final withdraw()` is untouched.
+
+## 17. `Main` is a thin console menu
+
+- `Main` reads input and calls the model and `Bank`. It contains **no account rules**. Whether a withdrawal is allowed is still decided by the account itself.
+- Input helpers (`readAmount`, `readPositiveAmount`, `readCustomer`) re-prompt until the value is valid. `Customer` validates its own name and email, and `Main` just catches the `IllegalArgumentException`.
+- The account type is checked **before** any other question is asked, so the user isn't made to type details for nothing.
+- Expected failures (`InsufficientFundsException`, bad input) are caught and printed as `[FAIL]`, so one bad entry never ends the program.
+- `Branch` has the same shape as `Bank`: it *has* a list of accounts, hands out only an unmodifiable view, and rejects `null`.
+
+## 18. Known limitations
 
 These are deliberate simplifications for now, and I'm aware of them:
 
-- **`double` for money.** Floating-point arithmetic can produce rounding errors. A production system would use `BigDecimal` or store whole cents as `long`.
-- **Console printing inside the model** (`addFunds` prints a note). That makes the model hard to reuse or test. Stage 9 (dependency injection with a `Notifier` interface) and Stage 10 (a `Transaction` history) will replace it.
+- **`Bank` and `Main` print to the console.** A bigger system would return results or events and let a separate layer print them.
+- **Accounts live only in memory.** When the program ends, every customer and account is gone.
 - **Static counters aren't thread-safe** and reset every time the program restarts. That's fine for a single-threaded demo with no database.
-- **No automated tests yet.** Behaviour is checked by running `Main`. Adding JUnit is on the roadmap.
+- **No automated tests yet.** Behaviour is checked by running the menu, plus one `FakeNotifier` self-check. Adding JUnit is on the roadmap.

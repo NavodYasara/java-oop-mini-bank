@@ -1,8 +1,8 @@
 # 🏦 Mini Bank: Learning Object-Oriented Programming in Java
 
-A small console banking system I'm building **from scratch, one OOP concept at a time**. Customers, savings, current and fixed-deposit accounts, branches, withdrawals with business rules, month-end interest and fees, transfers, and custom exceptions, written in plain Java with no frameworks.
+A small console banking system I'm building **from scratch, one OOP concept at a time**. Customers, savings, current and fixed-deposit accounts, branches, withdrawals with business rules, month-end interest and fees, transfers, custom exceptions, exact `BigDecimal` money and an interactive console menu, written in plain Java with no frameworks.
 
-> **Status:** 🟢 Stages 1–10 complete · 🛠️ Stage 11 (final challenges): 5 of 7 done, `BigDecimal` and the console menu are next
+> **Status:** 🟢 All 11 stages complete, including every final challenge · 🛠️ Next: JUnit tests
 
 ---
 
@@ -45,6 +45,8 @@ A bank fits well because it is full of **rules** (minimum balances, overdraft li
 | 💳 **Current account** | Allows an **overdraft** (default 1000, configurable), charges a **25 fee** at month end if the balance is negative, and a **2 fee on every withdrawal** |
 | 🔒 **Fixed deposit account** | **No withdrawals at all**, earns **9% annual interest** paid once every 12 month-ends |
 | 🏢 **Branch** | Groups accounts by composition (a branch *has* accounts) and reports its **total balance** |
+| 💵 **Exact money** | Every amount is a `BigDecimal`, never a `double`, so `0.1 + 0.2` is exactly `0.3` |
+| 🖥 **Console menu** | A `Scanner` menu to open accounts, deposit, withdraw, transfer, run month-end, print accounts, show the interest report and history, total a branch, and run the notification self-check. Bad input re-prompts instead of crashing |
 | 🏧 **Deposits and withdrawals** | Positive amounts only; each account type decides whether a withdrawal is allowed |
 | 🏦 **Bank service** | Opens accounts, stores every type in **one list**, runs month-end for all, finds accounts, lists a customer's accounts, totals deposits |
 | 🔁 **Transfers** | Handles all three outcomes: success, account not found, insufficient funds |
@@ -71,7 +73,7 @@ I worked through a staged plan ([ASSIGNMENT.md](ASSIGNMENT.md)). Each stage intr
 | 8 | **Interfaces as capabilities** | `InterestBearing` is a **CAN-DO** contract, separate from the IS-A hierarchy. `SavingsAccount extends Account implements InterestBearing`. A `default` method keeps the interest formula in one place. The interest report uses `instanceof InterestBearing ib` to ask about a *capability*, not a concrete class |
 | 9 | **Dependency injection** | `Bank` receives a `List<Notifier>` through its constructor and never creates `EmailNotifier`/`SmsNotifier` itself. Switching channels (both, email only, none) changes only `Main`: the **Open/Closed Principle**. `Customer.getPhone()` returns `Optional<String>` |
 | 10 | **Immutability** | A `TransactionType` **enum** and an immutable `Transaction` **record**. `getTransactions()` returns `Collections.unmodifiableList`, so callers can read the history but not change it. An `afterWithdraw()` **hook** lets savings accounts count withdrawals without touching the `final` `withdraw()` |
-| 11 *(in progress)* | **Final challenges** | Added without changing existing code: `FixedDepositAccount` (Open/Closed in action: `runMonthEnd()`, `transfer()` and the interest report just work), `WhatsAppNotifier` (only `Main` changes), `FakeNotifier` (a test double, the idea behind unit testing with DI), a per-withdrawal fee through the `afterWithdraw()` hook, and `Branch` (composition) |
+| 11 | **Final challenges** | Added without changing the existing loops: `FixedDepositAccount` (Open/Closed in action: `runMonthEnd()`, `transfer()` and the interest report just work), `WhatsAppNotifier` (only `Main` changes), `FakeNotifier` (a test double, the idea behind unit testing with DI), a per-withdrawal fee through the `afterWithdraw()` hook, `Branch` (composition), `BigDecimal` for all money, and a `Scanner` console menu that turns `Main` into an interactive program |
 
 ---
 
@@ -99,25 +101,25 @@ classDiagram
         <<abstract>>
         -String accountNumber
         -Customer owner
-        -double balance
+        -BigDecimal balance
         -List~Transaction~ transactions
-        +deposit(double)
-        +deposit(double, String)
-        +withdraw(double)
+        +deposit(BigDecimal)
+        +deposit(BigDecimal, String)
+        +withdraw(BigDecimal)
         +getTransactions() List~Transaction~
-        #canWithdraw(double)* boolean
+        #canWithdraw(BigDecimal)* boolean
         #afterWithdraw()
         +getAccountType()* String
         +processMonthEnd()*
-        #addFunds(double, TransactionType, String)
-        #removeFunds(double, TransactionType, String)
+        #addFunds(BigDecimal, TransactionType, String)
+        #removeFunds(BigDecimal, TransactionType, String)
     }
 
     class Transaction {
         <<record>>
         TransactionType type
-        double amount
-        double balanceAfter
+        BigDecimal amount
+        BigDecimal balanceAfter
         String note
         LocalDateTime time
     }
@@ -132,46 +134,46 @@ classDiagram
 
     class InterestBearing {
         <<interface>>
-        +getAnnualInterestRate() double
-        +calculateMonthlyInterest(double) double
-        +calculateYearlyInterest(double) double
+        +getAnnualInterestRate() BigDecimal
+        +calculateMonthlyInterest(BigDecimal) BigDecimal
+        +calculateYearlyInterest(BigDecimal) BigDecimal
     }
 
     class SavingsAccount {
         -MINIMUM_BALANCE = 500
         -ANNUAL_INTEREST_RATE = 0.06
         -MAX_WITHDRAWALS_PER_MONTH = 3
-        #canWithdraw(double) boolean
+        #canWithdraw(BigDecimal) boolean
         #afterWithdraw()
-        +getAnnualInterestRate() double
+        +getAnnualInterestRate() BigDecimal
         +processMonthEnd()
     }
 
     class CurrentAccount {
-        -double overdraftLimit
+        -BigDecimal overdraftLimit
         -withdrawCharge = 2
-        #canWithdraw(double) boolean
+        #canWithdraw(BigDecimal) boolean
         #afterWithdraw()
         +processMonthEnd()
     }
 
     class FixedDepositAccount {
         -ANNUAL_FIX_INTEREST_RATE = 0.09
-        #canWithdraw(double) boolean
-        +getAnnualInterestRate() double
+        #canWithdraw(BigDecimal) boolean
+        +getAnnualInterestRate() BigDecimal
         +processMonthEnd()
     }
 
     class Bank {
         -List~Account~ accounts
-        +openSavingsAccount(Customer, double) SavingsAccount
-        +openCurrentAccount(Customer, double, double) CurrentAccount
-        +openFixedDepositAccount(Customer, double) FixedDepositAccount
+        +openSavingsAccount(Customer, BigDecimal) SavingsAccount
+        +openCurrentAccount(Customer, BigDecimal, BigDecimal) CurrentAccount
+        +openFixedDepositAccount(Customer, BigDecimal) FixedDepositAccount
         +runMonthEnd()
         +findAccount(String) Optional~Account~
         +getAccountsOf(Customer) List~Account~
-        +getTotalDeposits() double
-        +transfer(String, String, double) boolean
+        +getTotalDeposits() BigDecimal
+        +transfer(String, String, BigDecimal) boolean
         +printInterestReport()
     }
 
@@ -180,7 +182,7 @@ classDiagram
         -List~Account~ accounts
         +addAccount(Account)
         +getAccounts() List~Account~
-        +getTotalBalance() double
+        +getTotalBalance() BigDecimal
     }
 
     class Notifier {
@@ -191,8 +193,8 @@ classDiagram
 
     class InsufficientFundsException {
         -String accountNumber
-        -double requested
-        -double available
+        -BigDecimal requested
+        -BigDecimal available
     }
 
     Account <|-- SavingsAccount
@@ -221,7 +223,7 @@ classDiagram
 | `bank.notification` | The `Notifier` interface and its email, SMS, WhatsApp and fake (for self-checks) implementations |
 | `bank.service` | `Bank`, which coordinates accounts (opening, month-end, transfers), and `Branch`, a named group of accounts. Neither holds account rules |
 | `bank.exception` | `InsufficientFundsException`, an expected business failure |
-| `bank` | `Main`, a demo that exercises everything |
+| `bank` | `Main`, an interactive console menu. It only reads input and calls the other packages; the rules stay in the model |
 
 For the reasoning behind each design decision, see **[docs/DESIGN.md](docs/DESIGN.md)**.
 
@@ -233,7 +235,7 @@ For the reasoning behind each design decision, see **[docs/DESIGN.md](docs/DESIG
 |---|---|
 | **Encapsulation** | [Customer.java](src/bank/model/Customer.java): private fields, validation in the setters, constructor calls the setters |
 | **Composition (HAS-A)** | [Account.java](src/bank/model/Account.java): `private final Customer owner` |
-| **Overloading** | `Account.deposit(double)` → `deposit(double, String)` |
+| **Overloading** | `Account.deposit(BigDecimal)` → `deposit(BigDecimal, String)` |
 | **Inheritance (IS-A)** | [SavingsAccount.java](src/bank/model/SavingsAccount.java), [CurrentAccount.java](src/bank/model/CurrentAccount.java) |
 | **Constructor chaining** | `CurrentAccount(owner, balance)` → `this(owner, balance, 1000)` |
 | **Abstraction** | `abstract class Account` with `canWithdraw`, `getAccountType`, `processMonthEnd` |
@@ -250,6 +252,8 @@ For the reasoning behind each design decision, see **[docs/DESIGN.md](docs/DESIG
 | **Hook method** | `Account.afterWithdraw()` (empty), overridden in `SavingsAccount` to count withdrawals and in `CurrentAccount` to charge a fee |
 | **Open/Closed Principle** | [FixedDepositAccount.java](src/bank/model/FixedDepositAccount.java) and [WhatsAppNotifier.java](src/bank/notification/WhatsAppNotifier.java) were added without editing the loops that use them |
 | **Test double (fake)** | [FakeNotifier.java](src/bank/notification/FakeNotifier.java): records messages so `Main` can check them |
+| **`BigDecimal` for money** | Amounts, balances and rates in every class. Created from `String`, compared with `compareTo`, never `==` or `equals` |
+| **Console input loop** | [Main.java](src/bank/Main.java): `Scanner`, a `switch` menu, and helpers that re-prompt until the input is valid |
 | **Composition (collection)** | [Branch.java](src/bank/service/Branch.java): a branch *has* a list of accounts |
 | **`static` vs instance** | `Customer.counter` and `Account.nextNumber` (shared), `overdraftLimit` (per object) |
 
@@ -272,7 +276,7 @@ javac -d out (Get-ChildItem -Recurse src -Filter *.java).FullName
 java -cp out bank.Main
 ```
 
-In VS Code (with the Java extension), open `src/bank/Main.java` and click **Run**. The `.vscode/settings.json` already points the IDE at `src/`.
+The program starts a menu and waits for your input, so run it in a terminal (or the VS Code terminal). In VS Code (with the Java extension), open `src/bank/Main.java` and click **Run**. The `.vscode/settings.json` already points the IDE at `src/`.
 
 ---
 
@@ -280,42 +284,51 @@ In VS Code (with the Java extension), open `src/bank/Main.java` and click **Run*
 
 ```text
 ================================================================
-                    MINI BANK - DEMO
+                    MINI BANK
 ================================================================
 
---- Customers --------------------------------------------------
-  - Navod (C1)
-  - Nimal (C2)
-  - Kasun (C3)
-  Total customers : 3
+1. Open account        6. Print all accounts
+2. Deposit             7. Interest report
+3. Withdraw            8. Transaction history
+4. Transfer            9. Branch total
+5. Month-End          10. Self-check (notifications)
+                       0. Exit
 
---- Opening accounts (notifications sent) ----------------------
-[EMAIL to navod@gmail.com] Your FD account has been opened with initial deposit of 100000.0
+  select option: 1
+  Acc Type: 1                      (1 = Saving, 2 = FD, 3 = Current)
+  Name: Nimal
+  Email: nimal@gmail.com
+  Opening amount: 20000
+[EMAIL to nimal@gmail.com] Your savings account has been opened with initial deposit of 20000
 
---- Branch creation --------------------------------------------
-total balance of the branch: 15000.0
+  select option: 3
+  Account number: ACC1001
+  Withdraw amount: 2000
+  [FAIL]  Account ACC1001: cannot withdraw 2000.00 (balance -502.00)
 
---- Withdrawal -------------------------------------------------
-  [ OK ]  Withdrew LKR 2,000.00
+  select option: 4
+  From account: ACC1000
+  To account: ACC1001
+  Transfer amount: 500
+[EMAIL to nimal@gmail.com] Transfer of 500 to account ACC1001 successful.
+[EMAIL to kasun@gmail.com] Transfer of 500 from account ACC1000 successful.
 
---- Interest report --------------------------------------------
-ACC1000 earns 9.0% per year (≈ 750.00 LKR this month)
+  select option: 5
+  select option: 6
+[ACC1000] SAVINGS Nimal balance: 19597.50
+[ACC1001] CURRENT Kasun balance: -27.00
 
---- Nimal's savings history ------------------------------------
-  DEPOSIT       5000.00 -> balance:    5000.00 Opening balance
-  [ OK ]  History cannot be modified from outside
-
---- Self-check: notification on account opening ----------------
+  select option: 10
   [PASS]  Exactly one 'opened' message was sent
 ```
-<sub>Trimmed: some sections of the demo are left out.</sub>
+<sub>Trimmed: menus are shown once, and some steps are left out.</sub>
 
 What this demonstrates:
-- **Notifications** go out through every injected channel. Navod has no phone, so he gets an email but **no SMS or WhatsApp message**.
-- The **fixed deposit account** works with `printInterestReport()` without that method being changed. The report lists only accounts that can earn interest.
-- A **branch** adds up the balances of the accounts it holds (Nimal's savings of 5000 plus the current account's 10000 gives 15000).
-- A **transaction history** that can be read but not changed from outside.
-- A **FakeNotifier self-check** that prints PASS or FAIL, the idea behind unit tests with dependency injection.
+- **Notifications** go out through every injected channel. Customers created from the menu have no phone, so they get an email but **no SMS or WhatsApp message**.
+- The **failed withdrawal** is a checked `InsufficientFundsException`, caught in `Main` and shown as `[FAIL]`. The menu keeps running.
+- A **transfer** notifies both customers. At **month end**, one loop gives the savings account its interest (19500 → 19597.50) and charges the overdrawn current account its 25 fee. That's polymorphism.
+- Money is **exact**: every figure is a `BigDecimal`.
+- The **FakeNotifier self-check** prints PASS or FAIL, the idea behind unit tests with dependency injection.
 
 ---
 
@@ -324,7 +337,7 @@ What this demonstrates:
 ```text
 .
 ├── src/bank/
-│   ├── Main.java                         # demo
+│   ├── Main.java                         # interactive console menu
 │   ├── model/
 │   │   ├── Customer.java
 │   │   ├── Account.java                  # abstract base, Template Method
@@ -366,6 +379,7 @@ Some of the most useful lessons came from bugs I wrote myself:
 - **Calling `super.method()` in an override** made my "override" behave exactly like the parent.
 - **A calculated value does nothing until you use it.** Twice I computed the monthly interest and never deposited it.
 - **Label values honestly.** My first interest report printed a monthly *amount* (98.00 LKR) under the heading "Interest Rate".
+- **Throwing away a `BigDecimal` result.** `BigDecimal` is immutable, so `balance.add(amount);` changes nothing. You must write `balance = balance.add(amount);`.
 - **Let the caller say why.** My `addFunds`/`removeFunds` hard-coded the transaction type, so interest was recorded as a deposit. Passing the type in from the caller fixed it.
 
 The full log, including the stage-by-stage reasoning, is in **[docs/LEARNING_JOURNEY.md](docs/LEARNING_JOURNEY.md)**. The rules I'll reuse in future projects are in **[PROGRAMMING_NOTEBOOK.md](PROGRAMMING_NOTEBOOK.md)**.
@@ -384,16 +398,16 @@ The full log, including the stage-by-stage reasoning, is in **[docs/LEARNING_JOU
 - [x] Stage 8: Interfaces as capabilities (`InterestBearing`, default methods)
 - [x] Stage 9: Interfaces and dependency injection (`Notifier` → email / SMS)
 - [x] Stage 10: Immutability (`enum`, `record`, read-only transaction history)
-- [ ] Stage 11: Final challenges
+- [x] Stage 11: Final challenges
   - [x] `FixedDepositAccount`
   - [x] `WhatsAppNotifier`
   - [x] `FakeNotifier` self-check
   - [x] Fee on every current-account withdrawal (hook method)
   - [x] `Branch` (composition)
-  - [ ] `BigDecimal` for money
-  - [ ] Interactive console menu
+  - [x] `BigDecimal` for money
+  - [x] Interactive console menu
 
-Later ideas: add JUnit tests.
+Later ideas: add JUnit tests, and store customers and accounts in a database.
 
 ---
 

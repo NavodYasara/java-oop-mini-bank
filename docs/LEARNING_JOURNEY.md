@@ -162,11 +162,39 @@ A stage-by-stage log of how this project grew: what I built, what went wrong, an
 
 ---
 
+## Stage 11: Final challenges ✅
+
+**Built:** seven challenges, done without hints.
+1. `FixedDepositAccount`: no withdrawals, 9% interest paid every 12th month-end, opened through `Bank.openFixedDepositAccount`.
+2. `WhatsAppNotifier`: added by editing only `Main` and the new class.
+3. `FakeNotifier`: stores messages in a list so a self-check can assert on them.
+4. A 2.00 fee on every current-account withdrawal, using the `afterWithdraw()` hook.
+5. `Branch`: has a name and a list of accounts and reports its total balance (composition).
+6. `BigDecimal` replaces `double` everywhere.
+7. A `Scanner` console menu: open account, deposit, withdraw, transfer, month-end, print, interest report, history, branch total, self-check.
+
+**Key ideas:**
+- Open/Closed in practice: the new account type and the new channel needed **no edits** to the loops that use them.
+- A fake object is how dependency injection makes code testable.
+- `BigDecimal` is immutable: `balance.add(x)` returns a new value, so I must assign it.
+- A menu is just a loop, a `switch` and a few small helpers. The rules stay in the model.
+
+**Mistakes I made:**
+- My first `FixedDepositAccount` started its month counter at 1, so the first payout came after 11 months instead of 12.
+- I made a constant a non-`static` field (`MONTHS_PER_YEAR`), so every object carried its own copy.
+- In `Main` I created accounts with `new` instead of `bank.open...`, so the bank didn't know about them and transfers said "account not found".
+- I wrote `balance.add(amount);` and threw the result away, so nothing changed.
+- `Branch` had a setter that returned a `String`, an impossible null check on a field that was never null, and no check for a `null` account.
+
+---
+
 ## What's next
 
-| Stage | Concept | Plan |
-|---|---|---|
-| 11 | Final challenges | Extend the system without breaking the existing design, without hints |
+| Idea | Plan |
+|---|---|
+| JUnit tests | Replace the PASS/FAIL printout with real tests |
+| Persistence | Save customers and accounts to a file or a database |
+| Review | Answer the 12-question self-test in [ASSIGNMENT.md](../ASSIGNMENT.md) and compare my version with the reference solution |
 
 ---
 
