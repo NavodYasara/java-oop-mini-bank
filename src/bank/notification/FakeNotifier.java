@@ -8,11 +8,11 @@ import bank.model.Customer;
 
 public class FakeNotifier implements Notifier {
 
-    private List<String> fakeMessagesList = new ArrayList<>();
+    private final List<String> messages = new ArrayList<>();
 
     @Override
     public void send(Customer customer, String message) {
-        fakeMessagesList.add(message);
+        messages.add(message);
     }
 
     @Override
@@ -21,7 +21,7 @@ public class FakeNotifier implements Notifier {
     }
 
     public List<String> getMessages() {
-        return Collections.unmodifiableList(fakeMessagesList);
+        return Collections.unmodifiableList(messages);
     }
 
 }

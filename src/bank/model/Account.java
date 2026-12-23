@@ -13,6 +13,7 @@ abstract public class Account {
     private BigDecimal balance = BigDecimal.ZERO;
     private static int nextNumber = 1000;
     private final List<Transaction> transactions = new ArrayList<>();
+    
 
     /* TRANSACTION ############################################# */
 
